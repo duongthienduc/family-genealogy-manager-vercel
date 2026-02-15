@@ -11,9 +11,19 @@ interface MemberFormProps {
   onSubmit: (data: FamilyMember) => void;
   onDelete?: (id: string) => void;
   onCancel: () => void;
+  isSaving?: boolean;
+  isDeleting?: boolean;
 }
 
-const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubmit, onDelete, onCancel }) => {
+const MemberForm: React.FC<MemberFormProps> = ({ 
+  initialData, 
+  allMembers, 
+  onSubmit, 
+  onDelete, 
+  onCancel,
+  isSaving = false,
+  isDeleting = false
+}) => {
   const [formData, setFormData] = useState<FamilyMember>({
     id: crypto.randomUUID(),
     firstName: '',
@@ -32,6 +42,8 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
   // Photo upload states
   const [photoStatus, setPhotoStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [photoMessage, setPhotoMessage] = useState('');
+
+  const isLoading = isSaving || isDeleting;
 
   const handleChange = (field: keyof FamilyMember, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -129,7 +141,7 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
                 <User size={40} />
             )}
             
-            {photoStatus !== 'loading' && (
+            {!isLoading && photoStatus !== 'loading' && (
                 <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer" onClick={() => fileInputRef.current?.click()}>
                     <Upload className="text-white" size={24} />
                 </div>
@@ -142,15 +154,16 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
             className="hidden" 
             accept="image/*" 
             onChange={handlePhotoUpload}
+            disabled={isLoading}
         />
         
         <div className="flex flex-col items-center gap-2">
             <div className="flex gap-2">
-                <Button type="button" size="sm" variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={photoStatus === 'loading'}>
+                <Button type="button" size="sm" variant="secondary" onClick={() => fileInputRef.current?.click()} disabled={photoStatus === 'loading' || isLoading}>
                     {t('btn.uploadPhoto')}
                 </Button>
                 {formData.photoUrl && (
-                    <Button type="button" size="sm" variant="ghost" onClick={handleRemovePhoto} className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                    <Button type="button" size="sm" variant="ghost" onClick={handleRemovePhoto} disabled={isLoading} className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
                         <X size={16} />
                     </Button>
                 )}
@@ -173,12 +186,14 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
           value={formData.firstName} 
           onChange={e => handleChange('firstName', e.target.value)} 
           required 
+          disabled={isLoading}
         />
         <Input 
           label={t('form.lastName')} 
           value={formData.lastName} 
           onChange={e => handleChange('lastName', e.target.value)} 
           required 
+          disabled={isLoading}
         />
       </div>
 
@@ -186,9 +201,10 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
         <div>
            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('form.gender')}</label>
            <select 
-             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
              value={formData.gender}
              onChange={e => handleChange('gender', e.target.value)}
+             disabled={isLoading}
            >
              <option value={Gender.MALE}>{t('gender.male')}</option>
              <option value={Gender.FEMALE}>{t('gender.female')}</option>
@@ -201,7 +217,8 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
                     type="checkbox" 
                     checked={formData.isAlive} 
                     onChange={e => handleChange('isAlive', e.target.checked)}
-                    className="rounded text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                    className="rounded text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 disabled:opacity-50"
+                    disabled={isLoading}
                 />
                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('form.living')}</span>
             </label>
@@ -214,13 +231,14 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
           label={t('form.dob')} 
           value={formData.birthDate || ''} 
           onChange={e => handleChange('birthDate', e.target.value)} 
+          disabled={isLoading}
         />
         <Input 
           type="date" 
           label={t('form.dod')} 
           value={formData.deathDate || ''} 
           onChange={e => handleChange('deathDate', e.target.value)} 
-          disabled={formData.isAlive}
+          disabled={formData.isAlive || isLoading}
         />
       </div>
 
@@ -228,9 +246,10 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
         <div>
            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('form.father')}</label>
            <select 
-             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
              value={formData.fatherId || ''}
              onChange={e => handleChange('fatherId', e.target.value === '' ? undefined : e.target.value)}
+             disabled={isLoading}
            >
              <option value="">{t('form.unknown')}</option>
              {possibleParents.filter(m => m.gender === Gender.MALE).map(p => (
@@ -241,9 +260,10 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
         <div>
            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('form.mother')}</label>
            <select 
-             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
              value={formData.motherId || ''}
              onChange={e => handleChange('motherId', e.target.value === '' ? undefined : e.target.value)}
+             disabled={isLoading}
            >
              <option value="">{t('form.unknown')}</option>
              {possibleParents.filter(m => m.gender === Gender.FEMALE).map(p => (
@@ -256,9 +276,10 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
        <div>
            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('form.spouse')}</label>
            <select 
-             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+             className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
              value={formData.spouseIds[0] || ''}
              onChange={e => handleChange('spouseIds', e.target.value ? [e.target.value] : [])}
+             disabled={isLoading}
            >
              <option value="">{t('form.none')}</option>
              {possibleParents.map(p => (
@@ -268,28 +289,36 @@ const MemberForm: React.FC<MemberFormProps> = ({ initialData, allMembers, onSubm
         </div>
 
       <div className="grid grid-cols-2 gap-4">
-          <Input label={t('form.occupation')} value={formData.occupation || ''} onChange={e => handleChange('occupation', e.target.value)} />
-          <Input label={t('form.pob')} value={formData.placeOfBirth || ''} onChange={e => handleChange('placeOfBirth', e.target.value)} />
+          <Input label={t('form.occupation')} value={formData.occupation || ''} onChange={e => handleChange('occupation', e.target.value)} disabled={isLoading} />
+          <Input label={t('form.pob')} value={formData.placeOfBirth || ''} onChange={e => handleChange('placeOfBirth', e.target.value)} disabled={isLoading} />
       </div>
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('form.bio')}</label>
         <textarea 
-            className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm h-24 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
+            className="w-full rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm h-24 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
             value={formData.notes || ''}
             onChange={e => handleChange('notes', e.target.value)}
+            disabled={isLoading}
         />
       </div>
 
       <div className="flex justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
         {initialData && onDelete ? (
-            <button type="button" onClick={() => onDelete(initialData.id)} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2 rounded text-sm flex items-center">
-                <Trash2 size={16} className="mr-1"/> {t('btn.delete')}
-            </button>
+            <Button 
+                type="button" 
+                variant="ghost" 
+                className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 px-3" 
+                onClick={() => onDelete(initialData.id)}
+                isLoading={isDeleting}
+                disabled={isLoading}
+            >
+                {!isDeleting && <Trash2 size={16} className="mr-1"/>} {t('btn.delete')}
+            </Button>
         ) : <div></div>}
         <div className="flex space-x-2">
-            <Button variant="secondary" onClick={onCancel} type="button">{t('btn.cancel')}</Button>
-            <Button type="submit">{t('btn.save')}</Button>
+            <Button variant="secondary" onClick={onCancel} type="button" disabled={isLoading}>{t('btn.cancel')}</Button>
+            <Button type="submit" isLoading={isSaving} disabled={isLoading}>{t('btn.save')}</Button>
         </div>
       </div>
     </form>

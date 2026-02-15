@@ -10,6 +10,7 @@ import Button from './components/Button';
 import Input from './components/Input';
 import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
+import { Toast, ToastMessage, ToastType } from './components/Toast';
 
 const App: React.FC = () => {
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -33,7 +34,11 @@ const App: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [formLoading, setFormLoading] = useState(false);
+  
+  // Action Loading States
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const { t, language, setLanguage } = useLanguage();
 
@@ -90,6 +95,16 @@ const App: React.FC = () => {
     }
   }, [userRole]);
 
+  // Toast Helpers
+  const addToast = (message: string, type: ToastType) => {
+    const id = crypto.randomUUID();
+    setToasts(prev => [...prev, { id, message, type }]);
+  };
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  };
+
   const handleAdminLoginSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       setIsLoggingIn(true);
@@ -127,7 +142,7 @@ const App: React.FC = () => {
   };
 
   const handleSaveMember = async (data: FamilyMember) => {
-    setFormLoading(true);
+    setIsSaving(true);
     try {
         await familyService.saveMember(data);
         await loadData();
@@ -136,25 +151,27 @@ const App: React.FC = () => {
         if (selectedMember && selectedMember.id === data.id) {
             setSelectedMember(data); 
         }
+        addToast(t('toast.saveSuccess'), 'success');
     } catch (e) {
-        alert("Failed to save");
+        addToast(t('toast.saveError'), 'error');
     } finally {
-        setFormLoading(false);
+        setIsSaving(false);
     }
   };
 
   const handleDeleteMember = async (id: string) => {
       if (confirm(t('form.deleteConfirm'))) {
-        setFormLoading(true);
+        setIsDeleting(true);
         try {
             await familyService.deleteMember(id);
             await loadData();
             setSelectedMember(null);
             setIsEditing(false);
+            addToast(t('toast.deleteSuccess'), 'success');
         } catch (e) {
-            alert("Failed to delete");
+            addToast(t('toast.deleteError'), 'error');
         } finally {
-            setFormLoading(false);
+            setIsDeleting(false);
         }
       }
   };
@@ -248,6 +265,13 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+      {/* Toast Container */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+        {toasts.map(toast => (
+          <Toast key={toast.id} toast={toast} onClose={removeToast} />
+        ))}
+      </div>
+
       {/* Header */}
       <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 shadow-sm transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -365,21 +389,18 @@ const App: React.FC = () => {
       {/* Add/Edit Modal */}
       <Modal 
         isOpen={isAdding || isEditing} 
-        onClose={() => { setIsAdding(false); setIsEditing(false); }} 
+        onClose={() => { if (!isSaving && !isDeleting) { setIsAdding(false); setIsEditing(false); } }} 
         title={isAdding ? t('form.addTitle') : t('form.editTitle')}
       >
         <div className="relative">
-            {formLoading && (
-                <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 flex items-center justify-center z-10">
-                     <Loader2 className="animate-spin text-blue-600" size={24} />
-                </div>
-            )}
             <MemberForm 
                 initialData={isEditing && selectedMember ? selectedMember : undefined}
                 allMembers={members}
                 onSubmit={handleSaveMember}
                 onDelete={isEditing ? handleDeleteMember : undefined}
                 onCancel={() => { setIsAdding(false); setIsEditing(false); }}
+                isSaving={isSaving}
+                isDeleting={isDeleting}
             />
         </div>
       </Modal>

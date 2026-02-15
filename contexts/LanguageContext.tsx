@@ -97,6 +97,11 @@ const translations = {
     'form.deleteConfirm': 'Bạn có chắc muốn xóa thành viên này? Hành động này không thể hoàn tác.',
     'form.fileSizeError': 'Kích thước ảnh quá lớn. Vui lòng chọn ảnh dưới 5MB.',
 
+    'toast.saveSuccess': 'Đã lưu thành công!',
+    'toast.saveError': 'Lỗi khi lưu.',
+    'toast.deleteSuccess': 'Đã xóa thành công!',
+    'toast.deleteError': 'Lỗi khi xóa.',
+
     'tree.scrollZoom': 'Cuộn để phóng to • Kéo để di chuyển • Nhấn +/- để mở rộng'
   },
   en: {
@@ -186,6 +191,11 @@ const translations = {
     'form.none': 'None',
     'form.deleteConfirm': 'Are you sure you want to delete this member? This cannot be undone.',
     'form.fileSizeError': 'File is too large. Max 5MB.',
+
+    'toast.saveSuccess': 'Saved successfully!',
+    'toast.saveError': 'Error saving member.',
+    'toast.deleteSuccess': 'Deleted successfully!',
+    'toast.deleteError': 'Error deleting member.',
 
     'tree.scrollZoom': 'Scroll to zoom • Drag to pan • Click +/- to expand'
   }
