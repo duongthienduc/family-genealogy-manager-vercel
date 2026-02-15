@@ -1,0 +1,391 @@
+import React, { useState, useEffect } from 'react';
+import { FamilyMember, Role, TreeStats } from './types';
+import * as familyService from './services/familyService';
+import FamilyTree from './components/FamilyTree';
+import Dashboard from './components/Dashboard';
+import Modal from './components/Modal';
+import MemberForm from './components/MemberForm';
+import MemberDetail from './components/MemberDetail';
+import Button from './components/Button';
+import Input from './components/Input';
+import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun } from 'lucide-react';
+import { useLanguage } from './contexts/LanguageContext';
+
+const App: React.FC = () => {
+  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<'tree' | 'dashboard'>('tree');
+  const [userRole, setUserRole] = useState<Role | null>(null);
+  
+  // Login State
+  const [isLoginAdmin, setIsLoginAdmin] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  // Theme State
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  // Modal states
+  const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [formLoading, setFormLoading] = useState(false);
+
+  const { t, language, setLanguage } = useLanguage();
+
+  // Load Theme
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    
+    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+      setIsDarkMode(true);
+      document.documentElement.classList.add('dark');
+    } else {
+      setIsDarkMode(false);
+      document.documentElement.classList.remove('dark');
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    setIsDarkMode(prev => {
+      const newMode = !prev;
+      if (newMode) {
+        document.documentElement.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+      }
+      return newMode;
+    });
+  };
+
+  const loadData = async () => {
+    setLoading(true);
+    const data = await familyService.getMembers();
+    setMembers(data);
+    setLoading(false);
+  };
+
+  const verifyStoredToken = async (token: string) => {
+      await familyService.verifyToken(token);
+      setUserRole(Role.ADMIN);
+  };
+
+  useEffect(() => {
+    const storedToken = localStorage.getItem('admin_token');
+    if (storedToken) {
+        verifyStoredToken(storedToken);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (userRole) {
+        loadData();
+    }
+  }, [userRole]);
+
+  const handleAdminLoginSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setIsLoggingIn(true);
+      setLoginError('');
+
+      try {
+          const user = username || 'admin';
+          const success = await familyService.login(password, user);
+          
+          if (success) {
+              setUserRole(Role.ADMIN);
+          } else {
+              setLoginError(t('login.error'));
+          }
+      } catch (err) {
+          setLoginError('Server error occurred');
+      } finally {
+          setIsLoggingIn(false);
+      }
+  };
+
+  const handleGuestLogin = () => {
+      setUserRole(Role.USER);
+  };
+
+  const handleLogout = () => {
+    setUserRole(null);
+    setIsLoginAdmin(false);
+    setUsername('');
+    setPassword('');
+    setRememberMe(false);
+    familyService.setAdminToken('');
+    setMembers([]);
+    localStorage.removeItem('admin_token');
+  };
+
+  const handleSaveMember = async (data: FamilyMember) => {
+    setFormLoading(true);
+    try {
+        await familyService.saveMember(data);
+        await loadData();
+        setIsAdding(false);
+        setIsEditing(false);
+        if (selectedMember && selectedMember.id === data.id) {
+            setSelectedMember(data); 
+        }
+    } catch (e) {
+        alert("Failed to save");
+    } finally {
+        setFormLoading(false);
+    }
+  };
+
+  const handleDeleteMember = async (id: string) => {
+      if (confirm(t('form.deleteConfirm'))) {
+        setFormLoading(true);
+        try {
+            await familyService.deleteMember(id);
+            await loadData();
+            setSelectedMember(null);
+            setIsEditing(false);
+        } catch (e) {
+            alert("Failed to delete");
+        } finally {
+            setFormLoading(false);
+        }
+      }
+  };
+
+  const handleExport = async () => {
+      await familyService.exportData();
+  }
+
+  // Filter for search suggestion dropdown
+  const filteredMembers = members.filter(m => 
+    `${m.firstName} ${m.lastName}`.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const stats: TreeStats = familyService.calculateStats(members);
+
+  if (!userRole) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-4">
+        <div className="absolute top-4 right-4 flex gap-2">
+           <button onClick={() => setLanguage('vi')} className={`px-2 py-1 rounded text-sm font-medium ${language === 'vi' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>VI</button>
+           <button onClick={() => setLanguage('en')} className={`px-2 py-1 rounded text-sm font-medium ${language === 'en' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>EN</button>
+           <button onClick={toggleTheme} className="p-1.5 rounded bg-slate-700 text-slate-300 hover:text-white">
+             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+           </button>
+        </div>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 max-w-md w-full text-center border dark:border-slate-800">
+          <div className="w-16 h-16 bg-blue-600 rounded-xl mx-auto flex items-center justify-center mb-6 shadow-lg shadow-blue-500/30">
+             <Network className="text-white" size={32} />
+          </div>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">{t('app.title')}</h1>
+          <p className="text-slate-500 dark:text-slate-400 mb-8">{t('app.subtitle')}</p>
+          
+          {!isLoginAdmin ? (
+            <div className="space-y-3">
+                <Button className="w-full justify-center" size="lg" onClick={() => setIsLoginAdmin(true)}>
+                <Lock className="mr-2" size={18} /> {t('login.admin')}
+                </Button>
+                <Button className="w-full justify-center" variant="secondary" size="lg" onClick={handleGuestLogin}>
+                {t('login.guest')}
+                </Button>
+                <p className="text-xs text-slate-400 mt-6">{t('login.demo')}</p>
+            </div>
+          ) : (
+             <form onSubmit={handleAdminLoginSubmit} className="space-y-4">
+                <div className="space-y-3 text-left">
+                     <Input 
+                        type="text" 
+                        label={t('login.username')}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="admin"
+                        autoFocus
+                        disabled={isLoggingIn}
+                     />
+                     <Input 
+                        type="password" 
+                        label={t('login.password')} 
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        error={loginError}
+                        disabled={isLoggingIn}
+                     />
+                </div>
+                <div className="flex items-center">
+                    <input
+                        id="remember-me"
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded"
+                        disabled={isLoggingIn}
+                    />
+                    <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-700 dark:text-slate-300">
+                        {t('login.rememberMe')}
+                    </label>
+                </div>
+                <div className="space-y-2">
+                    <Button type="submit" className="w-full justify-center" size="lg" isLoading={isLoggingIn}>
+                        {t('login.enter')}
+                    </Button>
+                     <Button type="button" variant="ghost" className="w-full justify-center" size="sm" onClick={() => { setIsLoginAdmin(false); setLoginError(''); }}>
+                        {t('login.back')}
+                    </Button>
+                </div>
+             </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+      {/* Header */}
+      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 shadow-sm transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                <Network className="text-white" size={18} />
+            </div>
+            <span className="font-bold text-xl tracking-tight text-slate-900 dark:text-white">{t('app.title')}</span>
+          </div>
+          
+          <div className="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-700 p-1 rounded-lg">
+             <button 
+                onClick={() => setView('tree')}
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${view === 'tree' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
+             >
+                {t('nav.tree')}
+             </button>
+             <button 
+                onClick={() => setView('dashboard')}
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${view === 'dashboard' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
+             >
+                {t('nav.stats')}
+             </button>
+          </div>
+
+          <div className="flex items-center gap-4">
+             <div className="flex items-center bg-slate-100 dark:bg-slate-700 rounded-lg p-1">
+                 <button onClick={() => setLanguage('vi')} className={`px-2 py-0.5 rounded text-xs font-bold ${language === 'vi' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-400 dark:text-slate-500'}`}>VI</button>
+                 <button onClick={() => setLanguage('en')} className={`px-2 py-0.5 rounded text-xs font-bold ${language === 'en' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-400 dark:text-slate-500'}`}>EN</button>
+             </div>
+             
+             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors">
+                {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+             </button>
+
+             <div className="relative hidden sm:block">
+                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                 <input 
+                    type="text" 
+                    placeholder={t('search.placeholder')} 
+                    className="pl-9 pr-4 py-1.5 text-sm bg-slate-100 dark:bg-slate-700 border-transparent focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 rounded-full w-48 transition-all dark:text-white dark:placeholder-slate-500"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                 />
+                 {searchTerm && filteredMembers.length > 0 && (
+                    <div className="absolute top-full mt-2 w-full bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-100 dark:border-slate-700 py-2 max-h-60 overflow-y-auto z-20">
+                        {filteredMembers.map(m => (
+                            <div key={m.id} className="px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer text-sm dark:text-slate-200" onClick={() => { setSelectedMember(m); setSearchTerm(''); }}>
+                                {m.firstName} {m.lastName}
+                            </div>
+                        ))}
+                    </div>
+                 )}
+             </div>
+
+             {userRole === Role.ADMIN && (
+                <Button size="sm" onClick={() => setIsAdding(true)}>
+                    <Plus size={16} className="mr-1" /> {t('btn.addMember')}
+                </Button>
+             )}
+             
+             <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
+             <button onClick={handleLogout} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">{t('btn.logout')}</button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 overflow-hidden relative">
+        {loading ? (
+           <div className="flex items-center justify-center h-full">
+              <Loader2 className="animate-spin text-blue-600" size={32} />
+           </div>
+        ) : view === 'tree' ? (
+           <div className="h-full p-4">
+              <div className="h-full bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative">
+                 <div className="absolute top-4 left-4 z-10 flex gap-2">
+                    <Button variant="secondary" size="sm" onClick={handleExport}>
+                        <Download size={14} className="mr-2" /> {t('btn.export')}
+                    </Button>
+                 </div>
+                 <FamilyTree members={members} onMemberClick={setSelectedMember} searchTerm={searchTerm} isDarkMode={isDarkMode} />
+              </div>
+           </div>
+        ) : (
+            <div className="max-w-7xl mx-auto px-4 py-8 overflow-y-auto h-full">
+                <Dashboard 
+                    stats={stats} 
+                    members={members} 
+                    isDarkMode={isDarkMode}
+                    isAdmin={userRole === Role.ADMIN}
+                />
+            </div>
+        )}
+      </main>
+
+      {/* Detail Modal */}
+      <Modal 
+        isOpen={!!selectedMember && !isEditing} 
+        onClose={() => setSelectedMember(null)} 
+        title={selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : ""}
+        size="lg"
+      >
+        {selectedMember && (
+            <MemberDetail 
+                member={selectedMember} 
+                allMembers={members}
+                onClose={() => setSelectedMember(null)}
+                onEdit={() => setIsEditing(true)}
+                isAdmin={userRole === Role.ADMIN}
+            />
+        )}
+      </Modal>
+
+      {/* Add/Edit Modal */}
+      <Modal 
+        isOpen={isAdding || isEditing} 
+        onClose={() => { setIsAdding(false); setIsEditing(false); }} 
+        title={isAdding ? t('form.addTitle') : t('form.editTitle')}
+      >
+        <div className="relative">
+            {formLoading && (
+                <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 flex items-center justify-center z-10">
+                     <Loader2 className="animate-spin text-blue-600" size={24} />
+                </div>
+            )}
+            <MemberForm 
+                initialData={isEditing && selectedMember ? selectedMember : undefined}
+                allMembers={members}
+                onSubmit={handleSaveMember}
+                onDelete={isEditing ? handleDeleteMember : undefined}
+                onCancel={() => { setIsAdding(false); setIsEditing(false); }}
+            />
+        </div>
+      </Modal>
+
+    </div>
+  );
+};
+
+export default App;

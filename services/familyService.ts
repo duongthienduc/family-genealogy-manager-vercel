@@ -1,0 +1,207 @@
+import { FamilyMember, TreeStats, AuditLog } from '../types';
+
+// Admin Token (session token) stored in memory
+let adminToken = '';
+
+export const setAdminToken = (token: string) => {
+    adminToken = token;
+};
+
+export const login = async (password: string, username: string = 'admin'): Promise<boolean> => {
+    try {
+        const response = await fetch('/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            if (data.token) {
+                setAdminToken(data.token);
+                // Also store token in localStorage for persistence handled in App.tsx
+                return true;
+            }
+        }
+        return false;
+    } catch (e) {
+        console.error(e);
+        return false;
+    }
+};
+
+export const verifyToken = async (token: string): Promise<boolean> => {
+    // This function checks if the existing token is still valid by trying a lightweight fetch or explicit endpoint
+    // For now, we can try to fetch members with it (if we restricted GET) or assume valid until 401.
+    // However, to properly support auto-login in App.tsx, we should ideally validate it.
+    // For this simple implementation, we'll set it and let the first API call fail if invalid.
+    setAdminToken(token);
+    return true; 
+};
+
+export const getMembers = async (): Promise<FamilyMember[]> => {
+  try {
+      const response = await fetch('/api/members');
+      if (!response.ok) throw new Error('Failed to fetch');
+      return await response.json();
+  } catch (err) {
+      console.error(err);
+      return [];
+  }
+};
+
+export const getAuditLogs = async (): Promise<AuditLog[]> => {
+    try {
+        const response = await fetch('/api/audit');
+        if (!response.ok) throw new Error('Failed to fetch logs');
+        return await response.json();
+    } catch (err) {
+        console.error(err);
+        return [];
+    }
+};
+
+export const saveMember = async (member: FamilyMember): Promise<void> => {
+  // 1. Save the main member
+  await fetch('/api/members', {
+      method: 'POST',
+      headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`
+      },
+      body: JSON.stringify(member)
+  });
+
+  // 2. Handle Reciprocal Relationships locally and send updates
+  // Note: ideally this is a backend transaction, but preserving logic here for simplicity
+  const allMembers = await getMembers();
+  
+  // Update Spouses
+  if (member.spouseIds && member.spouseIds.length > 0) {
+      for (const spouseId of member.spouseIds) {
+          const spouse = allMembers.find(m => m.id === spouseId);
+          if (spouse && !spouse.spouseIds.includes(member.id)) {
+              spouse.spouseIds.push(member.id);
+              await fetch('/api/members', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+                  body: JSON.stringify(spouse)
+              });
+          }
+      }
+  }
+
+  // Update Father
+  if (member.fatherId) {
+    const father = allMembers.find(m => m.id === member.fatherId);
+    if (father && !father.childrenIds.includes(member.id)) {
+        father.childrenIds.push(member.id);
+        await fetch('/api/members', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+            body: JSON.stringify(father)
+        });
+    }
+  }
+
+  // Update Mother
+  if (member.motherId) {
+    const mother = allMembers.find(m => m.id === member.motherId);
+    if (mother && !mother.childrenIds.includes(member.id)) {
+        mother.childrenIds.push(member.id);
+        await fetch('/api/members', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+            body: JSON.stringify(mother)
+        });
+    }
+  }
+};
+
+export const deleteMember = async (id: string): Promise<void> => {
+    // 1. Get current state to clean up references
+    const members = await getMembers();
+    
+    // 2. Remove references from other members
+    const updates = members.map(m => {
+        let changed = false;
+        const newSpouses = m.spouseIds.filter(sid => sid !== id);
+        if (newSpouses.length !== m.spouseIds.length) changed = true;
+        
+        const newChildren = m.childrenIds.filter(cid => cid !== id);
+        if (newChildren.length !== m.childrenIds.length) changed = true;
+        
+        let newFather = m.fatherId;
+        if (m.fatherId === id) { newFather = undefined; changed = true; }
+        
+        let newMother = m.motherId;
+        if (m.motherId === id) { newMother = undefined; changed = true; }
+        
+        if (changed) {
+            return { ...m, spouseIds: newSpouses, childrenIds: newChildren, fatherId: newFather, motherId: newMother };
+        }
+        return null;
+    }).filter(m => m !== null) as FamilyMember[];
+
+    // 3. Save updates
+    for (const m of updates) {
+        await fetch('/api/members', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
+            body: JSON.stringify(m)
+        });
+    }
+
+    // 4. Delete the target
+    await fetch(`/api/member?id=${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+    });
+};
+
+export const calculateStats = (members: FamilyMember[]): TreeStats => {
+  const totalMembers = members.length;
+  const livingMembers = members.filter(m => m.isAlive).length;
+  const deceasedMembers = totalMembers - livingMembers;
+  
+  // Rudimentary generation count (depth search)
+  const roots = members.filter(m => !m.fatherId && !m.motherId);
+  const getDepth = (id: string, currentDepth: number): number => {
+    const member = members.find(m => m.id === id);
+    if (!member || member.childrenIds.length === 0) return currentDepth;
+    return Math.max(...member.childrenIds.map(childId => getDepth(childId, currentDepth + 1)));
+  };
+  
+  const generations = roots.length > 0 ? Math.max(...roots.map(r => getDepth(r.id, 1))) : 0;
+
+  // Average lifespan
+  let totalAge = 0;
+  let count = 0;
+  members.forEach(m => {
+    if (!m.isAlive && m.birthDate && m.deathDate) {
+      const start = new Date(m.birthDate).getFullYear();
+      const end = new Date(m.deathDate).getFullYear();
+      totalAge += (end - start);
+      count++;
+    }
+  });
+
+  return {
+    totalMembers,
+    livingMembers,
+    deceasedMembers,
+    generations,
+    averageLifespan: count > 0 ? Math.round(totalAge / count) : 0
+  };
+};
+
+export const exportData = async () => {
+  const members = await getMembers();
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(members, null, 2));
+  const downloadAnchorNode = document.createElement('a');
+  downloadAnchorNode.setAttribute("href", dataStr);
+  downloadAnchorNode.setAttribute("download", "family_tree.json");
+  document.body.appendChild(downloadAnchorNode);
+  downloadAnchorNode.click();
+  downloadAnchorNode.remove();
+};
