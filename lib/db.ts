@@ -1,7 +1,3 @@
-import { Pool } from '@neondatabase/serverless';
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
-
-export default pool;
+// This file has been moved to api/_lib/db.ts for Vercel Serverless compatibility.
+// It is no longer used by the application backend.
+export default {};

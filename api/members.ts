@@ -1,5 +1,5 @@
-import pool from '../lib/db';
-import { verifySession, getUserFromSession } from '../lib/auth';
+import pool from './_lib/db';
+import { verifySession, getUserFromSession } from './_lib/auth';
 
 export const config = {
   runtime: 'nodejs',

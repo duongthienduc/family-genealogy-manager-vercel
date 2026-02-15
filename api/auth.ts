@@ -1,4 +1,4 @@
-import pool from '../lib/db';
+import pool from './_lib/db';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 
@@ -20,10 +20,8 @@ export default async function handler(req: Request) {
       const { rows } = await pool.query('SELECT * FROM auth_users WHERE username = $1', [username]);
       const user = rows[0];
 
-      // Fallback for first run/demo if DB is empty (Optional safety net, though SQL seed is preferred)
+      // Fallback for first run/demo if DB is empty
       if (!user && username === 'admin' && password === 'admin123') {
-           // We could auto-create here, but let's rely on the user running schema.sql
-           // or we can return a specific error telling them to seed.
            return new Response(JSON.stringify({ error: 'User not found. Please ensure database is seeded.' }), { status: 401 });
       }
 

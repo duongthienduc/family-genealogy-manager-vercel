@@ -1,4 +1,4 @@
-import pool from '../lib/db';
+import pool from './_lib/db';
 
 export const config = {
   runtime: 'nodejs',
