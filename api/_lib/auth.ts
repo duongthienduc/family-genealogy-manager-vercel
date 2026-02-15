@@ -1,4 +1,4 @@
-import pool from './db';
+import pool from './db.js';
 import bcrypt from 'bcryptjs';
 
 // Verify if a session token is valid and active

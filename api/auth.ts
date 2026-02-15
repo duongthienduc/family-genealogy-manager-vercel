@@ -1,4 +1,4 @@
-import pool from './_lib/db';
+import pool from './_lib/db.js';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 
