@@ -27,8 +27,6 @@ export interface FamilyMember {
   childrenIds: string[]; // IDs of children
 
   // Extended Info
-  occupation?: string;
-  placeOfBirth?: string;
   biography?: string;
   notes?: string;
 }

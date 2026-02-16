@@ -11,8 +11,6 @@ export const INITIAL_MEMBERS: FamilyMember[] = [
     deathDate: '2010-03-15',
     spouseIds: ['2'],
     childrenIds: ['3', '4'],
-    occupation: 'Farmer',
-    placeOfBirth: 'Cornwall, UK',
     biography: 'The patriarch of the family, known for his stubbornness and green thumb.'
   },
   {
@@ -23,9 +21,7 @@ export const INITIAL_MEMBERS: FamilyMember[] = [
     birthDate: '1942-08-22',
     isAlive: true,
     spouseIds: ['1'],
-    childrenIds: ['3', '4'],
-    occupation: 'School Teacher',
-    placeOfBirth: 'Bath, UK'
+    childrenIds: ['3', '4']
   },
   {
     id: '3',
@@ -37,9 +33,7 @@ export const INITIAL_MEMBERS: FamilyMember[] = [
     fatherId: '1',
     motherId: '2',
     spouseIds: ['5'],
-    childrenIds: ['6'],
-    occupation: 'Engineer',
-    placeOfBirth: 'London, UK'
+    childrenIds: ['6']
   },
   {
     id: '4',
@@ -51,9 +45,7 @@ export const INITIAL_MEMBERS: FamilyMember[] = [
     fatherId: '1',
     motherId: '2',
     spouseIds: [],
-    childrenIds: [],
-    occupation: 'Artist',
-    placeOfBirth: 'London, UK'
+    childrenIds: []
   },
   {
     id: '5',
@@ -63,8 +55,7 @@ export const INITIAL_MEMBERS: FamilyMember[] = [
     birthDate: '1967-04-01',
     isAlive: true,
     spouseIds: ['3'],
-    childrenIds: ['6'],
-    occupation: 'Doctor'
+    childrenIds: ['6']
   },
   {
     id: '6',
@@ -77,7 +68,6 @@ export const INITIAL_MEMBERS: FamilyMember[] = [
     motherId: '5',
     spouseIds: [],
     childrenIds: [],
-    occupation: 'Software Developer',
     biography: 'A brilliant coder seeking the holy grail of clean code.'
   }
 ];

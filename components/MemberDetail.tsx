@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { FamilyMember, Gender } from '../types';
-import { Calendar, Users, Briefcase, MapPin, ScrollText, Sparkles, User, Cross } from 'lucide-react';
+import { Calendar, Users, ScrollText, Sparkles, User, Cross } from 'lucide-react';
 import Button from './Button';
 import { getHistoricalContext } from '../services/geminiService';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatName } from '../utils/textUtils';
+import { getThumbnailUrl } from '../utils/imageUtils';
 
 interface MemberDetailProps {
   member: FamilyMember;
@@ -38,11 +39,17 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
     <div className="space-y-6">
       {/* Header Info */}
       <div className="flex flex-col md:flex-row gap-6 items-start">
-        <div className={`w-32 h-32 rounded-full flex items-center justify-center text-4xl font-bold border-4 shrink-0 
+        <div className={`w-32 h-32 rounded-full flex items-center justify-center text-4xl font-bold border-4 shrink-0 overflow-hidden
           ${member.gender === Gender.MALE ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800' : 
             member.gender === Gender.FEMALE ? 'bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400 border-pink-200 dark:border-pink-800' : 
             'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'}`}>
-           {member.photoUrl ? <img src={member.photoUrl} alt={member.firstName} className="w-full h-full rounded-full object-cover" /> : member.firstName[0]}
+           {member.photoUrl ? (
+               <img 
+                 src={getThumbnailUrl(member.photoUrl, 300, 300)} 
+                 alt={member.firstName} 
+                 className="w-full h-full object-cover" 
+               />
+           ) : member.firstName[0]}
         </div>
         
         <div className="flex-1">
@@ -55,7 +62,6 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
                 <span className={`px-2 py-0.5 rounded text-xs font-semibold ${member.isAlive ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
                   {member.isAlive ? t('detail.living') : t('detail.deceased')}
                 </span>
-                <span className="text-sm">{member.occupation || t('detail.noOccupation')}</span>
               </div>
             </div>
             {isAdmin && <Button variant="secondary" size="sm" onClick={() => onEdit(member)}>{t('btn.edit')}</Button>}
@@ -74,16 +80,6 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
                 <span>{member.deathDate || t('form.unknown')}</span>
               </div>
             )}
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <MapPin size={18} className="text-slate-400" />
-              <span className="font-medium">{t('detail.from')}:</span>
-              <span>{member.placeOfBirth || t('form.unknown')}</span>
-            </div>
-             <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <Briefcase size={18} className="text-slate-400" />
-              <span className="font-medium">{t('detail.job')}:</span>
-              <span>{member.occupation || t('form.unknown')}</span>
-            </div>
           </div>
         </div>
       </div>

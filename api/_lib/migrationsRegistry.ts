@@ -1,4 +1,3 @@
-
 export interface Migration {
   id: string;
   sql: string;
@@ -62,6 +61,14 @@ export const MIGRATIONS: Migration[] = [
       
       -- Add a flexible metadata column to audit logs for future proofing
       ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS metadata JSONB;
+    `
+  },
+  {
+    id: '003_remove_occupation_pob',
+    sql: `
+      ALTER TABLE family_members 
+      DROP COLUMN IF EXISTS occupation,
+      DROP COLUMN IF EXISTS place_of_birth;
     `
   }
 ];

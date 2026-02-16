@@ -6,6 +6,7 @@ import Modal from './Modal';
 import { Trash2, Upload, User, X, Loader2, CheckCircle2, AlertCircle, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatName } from '../utils/textUtils';
+import { getThumbnailUrl } from '../utils/imageUtils';
 
 interface MemberFormProps {
   initialData?: FamilyMember;
@@ -16,6 +17,45 @@ interface MemberFormProps {
   isSaving?: boolean;
   isDeleting?: boolean;
 }
+
+// Utility to resize image before upload to save bandwidth/storage
+const resizeImage = (file: File, maxWidth = 800): Promise<Blob> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target?.result as string;
+      img.onload = () => {
+        const elem = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth) {
+          height = Math.round(height * (maxWidth / width));
+          width = maxWidth;
+        }
+
+        elem.width = width;
+        elem.height = height;
+        const ctx = elem.getContext('2d');
+        if (!ctx) {
+            reject(new Error("Canvas context failed"));
+            return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        
+        // Export as JPEG with 0.8 quality
+        ctx.canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("Blob creation failed"));
+        }, 'image/jpeg', 0.8);
+      };
+      img.onerror = (err) => reject(err);
+    };
+    reader.onerror = (err) => reject(err);
+  });
+};
 
 const MemberForm: React.FC<MemberFormProps> = ({ 
   initialData, 
@@ -68,18 +108,22 @@ const MemberForm: React.FC<MemberFormProps> = ({
     }
 
     setPhotoStatus('loading');
-    setPhotoMessage('');
+    setPhotoMessage(t('form.photoUploading') || 'Optimizing & Uploading...'); // Optional translation fallback
 
     // Validation
-    if (file.size > 5 * 1024 * 1024) { // 5MB Limit
+    if (file.size > 10 * 1024 * 1024) { // 10MB Hard Limit (we resize anyway, but good to check)
         setPhotoStatus('error');
         setPhotoMessage(t('form.fileSizeError'));
         return;
     }
 
     try {
+        // 1. Client-side Resize
+        const optimizedBlob = await resizeImage(file, 800);
+        
+        // 2. Upload to Cloudinary
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', optimizedBlob);
         formData.append('upload_preset', uploadPreset); 
         formData.append('cloud_name', cloudName);
 
@@ -132,7 +176,7 @@ const MemberForm: React.FC<MemberFormProps> = ({
       <form onSubmit={(e) => { e.preventDefault(); onSubmit(formData); }} className="space-y-4 text-slate-900 dark:text-white">
         {/* Photo Upload Section */}
         <div className="flex flex-col items-center mb-6">
-          <div className={`w-24 h-24 rounded-full flex items-center justify-center text-3xl border-4 mb-3 overflow-hidden relative group transition-all duration-300
+          <div className={`w-32 h-32 rounded-full flex items-center justify-center text-4xl border-4 mb-3 overflow-hidden relative group transition-all duration-300 shadow-md
              ${formData.gender === Gender.MALE ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800' : 
                formData.gender === Gender.FEMALE ? 'bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400 border-pink-200 dark:border-pink-800' : 
                'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'}
@@ -141,14 +185,14 @@ const MemberForm: React.FC<MemberFormProps> = ({
               {photoStatus === 'loading' ? (
                   <Loader2 className="animate-spin text-slate-400" size={32} />
               ) : formData.photoUrl ? (
-                  <img src={formData.photoUrl} alt="Preview" className="w-full h-full object-cover" />
+                  <img src={getThumbnailUrl(formData.photoUrl, 300, 300)} alt="Preview" className="w-full h-full object-cover" />
               ) : (
-                  <User size={40} />
+                  <User size={48} />
               )}
               
               {!isLoading && photoStatus !== 'loading' && (
                   <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-                      <Upload className="text-white" size={24} />
+                      <Upload className="text-white" size={28} />
                   </div>
               )}
           </div>
@@ -177,8 +221,8 @@ const MemberForm: React.FC<MemberFormProps> = ({
               {/* Feedback Message */}
               {photoMessage && (
                   <div className={`text-xs flex items-center gap-1.5 animate-in fade-in slide-in-from-top-1 
-                      ${photoStatus === 'error' ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
-                      {photoStatus === 'error' ? <AlertCircle size={12} /> : <CheckCircle2 size={12} />}
+                      ${photoStatus === 'error' ? 'text-red-500' : 'text-slate-500 dark:text-slate-400'}`}>
+                      {photoStatus === 'error' ? <AlertCircle size={12} /> : photoStatus === 'success' ? <CheckCircle2 size={12} className="text-green-500" /> : <Loader2 size={12} className="animate-spin" />}
                       {photoMessage}
                   </div>
               )}
@@ -292,11 +336,6 @@ const MemberForm: React.FC<MemberFormProps> = ({
                ))}
              </select>
           </div>
-
-        <div className="grid grid-cols-2 gap-4">
-            <Input label={t('form.occupation')} value={formData.occupation || ''} onChange={e => handleChange('occupation', e.target.value)} disabled={isLoading} />
-            <Input label={t('form.pob')} value={formData.placeOfBirth || ''} onChange={e => handleChange('placeOfBirth', e.target.value)} disabled={isLoading} />
-        </div>
 
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('form.bio')}</label>
