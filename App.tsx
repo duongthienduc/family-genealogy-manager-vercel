@@ -7,6 +7,7 @@ import FamilyTree from './components/visualization/FamilyTree';
 import MemberTable from './components/members/MemberTable';
 import Dashboard from './components/dashboard/Dashboard';
 import UserManagement from './components/admin/UserManagement';
+import CalendarView from './components/calendar/CalendarView';
 import MemberDetail from './components/members/MemberDetail';
 import MemberForm from './components/members/MemberForm';
 import AccountModal from './components/auth/AccountModal';
@@ -18,7 +19,7 @@ import { Toast, ToastMessage } from './components/ui/Toast';
 import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
-  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, UserPlus
+  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, Calendar as CalendarIcon
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -37,7 +38,7 @@ const App: React.FC = () => {
   });
   
   // UI State
-  const [view, setView] = useState<'tree' | 'table' | 'stats' | 'users'>('tree');
+  const [view, setView] = useState<'tree' | 'table' | 'stats' | 'calendar' | 'users'>('tree');
   const [searchTerm, setSearchTerm] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
@@ -314,6 +315,14 @@ const App: React.FC = () => {
                     >
                         <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
                     </Button>
+                    <Button 
+                        variant={view === 'calendar' ? 'primary' : 'ghost'} 
+                        size="sm" 
+                        onClick={() => setView('calendar')}
+                        className={view === 'calendar' ? '' : 'text-slate-600 dark:text-slate-400'}
+                    >
+                        <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
+                    </Button>
                     {isSuperAdmin && (
                         <Button 
                             variant={view === 'users' ? 'primary' : 'ghost'} 
@@ -328,17 +337,19 @@ const App: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 flex-1 justify-end">
-                {/* Search Bar */}
-                <div className="relative max-w-xs w-full hidden sm:block">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                    <input 
-                        type="text" 
-                        placeholder={t('search.placeholder')}
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-700/50 border-none rounded-full text-sm focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 dark:text-slate-200 transition-colors"
-                    />
-                </div>
+                {/* Search Bar - Hide in calendar/users views */}
+                {view !== 'calendar' && view !== 'users' && (
+                    <div className="relative max-w-xs w-full hidden sm:block">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                        <input 
+                            type="text" 
+                            placeholder={t('search.placeholder')}
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-700/50 border-none rounded-full text-sm focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 dark:text-slate-200 transition-colors"
+                        />
+                    </div>
+                )}
 
                  {/* Export Button */}
                  <Button variant="ghost" size="sm" onClick={familyService.exportData} title={t('btn.export')} className="hidden sm:flex">
@@ -443,6 +454,13 @@ const App: React.FC = () => {
                     >
                         <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
                     </Button>
+                    <Button 
+                        variant={view === 'calendar' ? 'primary' : 'ghost'} 
+                        className="justify-start"
+                        onClick={() => { setView('calendar'); setSidebarOpen(false); }}
+                    >
+                        <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
+                    </Button>
                     {isSuperAdmin && (
                          <Button 
                             variant={view === 'users' ? 'primary' : 'ghost'} 
@@ -498,6 +516,10 @@ const App: React.FC = () => {
                    />
                )}
 
+               {view === 'calendar' && (
+                  <CalendarView isAdmin={isAdmin} />
+               )}
+
                {view === 'users' && isSuperAdmin && currentUser && (
                    <UserManagement currentUser={currentUser.username} />
                )}
@@ -505,7 +527,7 @@ const App: React.FC = () => {
         </div>
         
         {/* Floating Action Button for Add Member */}
-        {isAdmin && (
+        {isAdmin && view !== 'calendar' && (
             <button
                 onClick={() => setIsAdding(true)}
                 className="fixed bottom-6 right-6 z-40 p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-blue-600/30 transition-all duration-300 transform hover:scale-110 flex items-center justify-center group"

@@ -38,6 +38,16 @@ export interface User {
   createdAt: string;
 }
 
+export interface CeremonialEvent {
+  id: string;
+  title: string;
+  lunarDay: number;
+  lunarMonth: number;
+  lunarYear?: number; // Optional. If null/undefined, it repeats every year.
+  description?: string;
+  type: 'ANNIVERSARY' | 'FESTIVAL' | 'OTHER';
+}
+
 export interface TreeStats {
   totalMembers: number;
   livingMembers: number;

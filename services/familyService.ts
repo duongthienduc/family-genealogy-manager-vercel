@@ -1,4 +1,4 @@
-import { FamilyMember, TreeStats, AuditLog, Role, User } from '../types';
+import { FamilyMember, TreeStats, AuditLog, Role, User, CeremonialEvent } from '../types';
 
 // Admin Token (session token) stored in memory
 let adminToken = '';
@@ -126,6 +126,48 @@ export const changePassword = async (id: string, password: string, currentPasswo
     if (!response.ok) {
         const err = await response.json();
         throw new Error(err.error || 'Failed to change password');
+    }
+};
+
+// --- Ceremonial Events Services ---
+
+export const getEvents = async (): Promise<CeremonialEvent[]> => {
+    try {
+        const response = await fetch('/api/events');
+        if (!response.ok) throw new Error('Failed to fetch events');
+        return await response.json();
+    } catch (err) {
+        console.error(err);
+        return [];
+    }
+};
+
+export const saveEvent = async (event: CeremonialEvent): Promise<CeremonialEvent> => {
+    const response = await fetch('/api/events', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminToken}` 
+        },
+        body: JSON.stringify(event)
+    });
+    
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to save event');
+    }
+    return await response.json();
+};
+
+export const deleteEvent = async (id: string): Promise<void> => {
+    const response = await fetch(`/api/events?id=${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+    });
+    
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to delete event');
     }
 };
 

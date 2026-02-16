@@ -70,5 +70,20 @@ export const MIGRATIONS: Migration[] = [
       DROP COLUMN IF EXISTS occupation,
       DROP COLUMN IF EXISTS place_of_birth;
     `
+  },
+  {
+    id: '004_add_ceremonial_events',
+    sql: `
+      CREATE TABLE IF NOT EXISTS ceremonial_events (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        lunar_day INTEGER NOT NULL,
+        lunar_month INTEGER NOT NULL,
+        lunar_year INTEGER, -- Null means recurring annually
+        description TEXT,
+        type TEXT DEFAULT 'OTHER',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `
   }
 ];
