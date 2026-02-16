@@ -277,7 +277,7 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
+    <div className="h-screen w-full flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 overflow-hidden">
       {/* Toast Container */}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
         {toasts.map(toast => (
@@ -286,7 +286,7 @@ const App: React.FC = () => {
       </div>
 
       {/* Header */}
-      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 shadow-sm transition-colors duration-200 h-16 flex-none">
+      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 shadow-sm transition-colors duration-200 h-16 shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
@@ -353,14 +353,14 @@ const App: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-hidden relative flex flex-col">
+      <main className="flex-grow overflow-hidden relative flex flex-col h-[calc(100vh-4rem)]">
         {loading ? (
            <div className="flex items-center justify-center h-full">
               <Loader2 className="animate-spin text-blue-600" size={32} />
            </div>
         ) : view === 'tree' ? (
-           <div className="flex-1 p-4 min-h-0">
-              <div className="h-full bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative">
+           <div className="flex-1 p-4 h-full">
+              <div className="h-full w-full bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative">
                  <div className="absolute top-4 left-4 z-10 flex gap-2">
                     <Button variant="secondary" size="sm" onClick={handleExport}>
                         <Download size={14} className="mr-2" /> {t('btn.export')}
