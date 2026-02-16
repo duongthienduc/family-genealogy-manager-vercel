@@ -6,14 +6,14 @@ export const config = {
   runtime: 'nodejs',
 };
 
-export default async function handler(req: Request) {
+export default async function handler(req: any, res: any) {
   if (req.method === 'POST') {
     try {
-      const body = await req.json();
-      const { username, password } = body;
+      // Vercel parses the body automatically for application/json
+      const { username, password } = req.body;
 
       if (!username || !password) {
-        return new Response(JSON.stringify({ error: 'Username and Password required' }), { status: 400 });
+        return res.status(400).json({ error: 'Username and Password required' });
       }
 
       console.log(`Attempting login for user: ${username}`);
@@ -27,9 +27,9 @@ export default async function handler(req: Request) {
         console.error("Database Query Error:", dbError);
         // Check for "relation does not exist" error (Postgres error code 42P01)
         if (dbError.code === '42P01') {
-           return new Response(JSON.stringify({ 
+           return res.status(500).json({ 
              error: 'Database tables not found. Please visit /api/setup to initialize the database.' 
-           }), { status: 500 });
+           });
         }
         throw dbError;
       }
@@ -39,9 +39,9 @@ export default async function handler(req: Request) {
       if (!user) {
           console.log("User not found in DB.");
           if (username === 'admin' && password === 'admin123') {
-             return new Response(JSON.stringify({ error: 'User not found. Please ensure database is seeded.' }), { status: 401 });
+             return res.status(401).json({ error: 'User not found. Please ensure database is seeded.' });
           }
-          return new Response(JSON.stringify({ error: 'Invalid credentials' }), { status: 401 });
+          return res.status(401).json({ error: 'Invalid credentials' });
       }
 
       const isValid = await bcrypt.compare(password, user.password_hash);
@@ -58,19 +58,16 @@ export default async function handler(req: Request) {
             [token, user.id, expiresAt]
         );
 
-        return new Response(JSON.stringify({ success: true, token }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        });
+        return res.status(200).json({ success: true, token });
       } else {
         console.log("Invalid password.");
-        return new Response(JSON.stringify({ error: 'Invalid credentials' }), { status: 401 });
+        return res.status(401).json({ error: 'Invalid credentials' });
       }
     } catch (error) {
       console.error("Login Handler Error:", error);
-      return new Response(JSON.stringify({ error: 'Server error' }), { status: 500 });
+      return res.status(500).json({ error: 'Server error' });
     }
   }
   
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405 });
+  return res.status(405).json({ error: 'Method not allowed' });
 }

@@ -15,7 +15,8 @@ const pool = new Pool({
 // Simple error handler for the pool to prevent crashing on idle connection loss
 pool.on('error', (err) => {
   console.error('Unexpected error on idle client', err);
-  process.exit(-1);
+  // Fix TS error: Property 'exit' does not exist on type 'Process'
+  (process as any).exit(-1);
 });
 
 export default pool;

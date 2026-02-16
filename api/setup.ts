@@ -4,7 +4,7 @@ export const config = {
   runtime: 'nodejs',
 };
 
-export default async function handler(req: Request) {
+export default async function handler(req: any, res: any) {
   try {
     const schemaSql = `
       CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -55,18 +55,15 @@ export default async function handler(req: Request) {
 
     await pool.query(schemaSql);
     
-    return new Response(JSON.stringify({ 
+    return res.status(200).json({ 
       success: true, 
       message: "Database initialized successfully. Tables created." 
-    }), {
-      status: 200, 
-      headers: { 'Content-Type': 'application/json' }
     });
   } catch (error: any) {
     console.error('Setup error:', error);
-    return new Response(JSON.stringify({ 
+    return res.status(500).json({ 
       error: 'Failed to setup database', 
       details: error.message 
-    }), { status: 500 });
+    });
   }
 }

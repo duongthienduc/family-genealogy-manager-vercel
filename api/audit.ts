@@ -4,7 +4,7 @@ export const config = {
   runtime: 'nodejs',
 };
 
-export default async function handler(req: Request) {
+export default async function handler(req: any, res: any) {
   if (req.method === 'GET') {
     try {
       const { rows } = await pool.query('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50');
@@ -17,15 +17,12 @@ export default async function handler(req: Request) {
         createdAt: r.created_at
       }));
 
-      return new Response(JSON.stringify(logs), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return res.status(200).json(logs);
     } catch (error) {
       console.error(error);
-      return new Response(JSON.stringify({ error: 'Database error' }), { status: 500 });
+      return res.status(500).json({ error: 'Database error' });
     }
   }
   
-  return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405 });
+  return res.status(405).json({ error: 'Method not allowed' });
 }

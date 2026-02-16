@@ -5,25 +5,25 @@ export const config = {
   runtime: 'nodejs',
 };
 
-export default async function handler(req: Request) {
+export default async function handler(req: any, res: any) {
   if (req.method === 'DELETE') {
      // Security check
-    const authHeader = req.headers.get('Authorization');
+    const authHeader = req.headers.authorization;
     const token = authHeader?.replace('Bearer ', '');
     
     if (!token || !(await verifySession(token))) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+      return res.status(401).json({ error: 'Unauthorized' });
     }
 
     // Get actor for audit log
     const user = await getUserFromSession(token);
     const actorName = user ? user.username : 'Unknown Admin';
 
-    const url = new URL(req.url);
-    const id = url.searchParams.get('id');
+    // Vercel puts query params in req.query
+    const { id } = req.query;
 
     if (!id) {
-       return new Response(JSON.stringify({ error: 'Missing ID' }), { status: 400 });
+       return res.status(400).json({ error: 'Missing ID' });
     }
 
     try {
@@ -43,13 +43,12 @@ export default async function handler(req: Request) {
         console.error("Audit Log Error", logErr);
       }
 
-      return new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return res.status(200).json({ success: true });
     } catch (error) {
       console.error(error);
-      return new Response(JSON.stringify({ error: 'Database error' }), { status: 500 });
+      return res.status(500).json({ error: 'Database error' });
     }
   }
+
+  return res.status(405).json({ error: 'Method not allowed' });
 }

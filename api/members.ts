@@ -25,28 +25,25 @@ const mapRow = (row: any) => ({
   notes: row.notes
 });
 
-export default async function handler(req: Request) {
+export default async function handler(req: any, res: any) {
   if (req.method === 'GET') {
     try {
       const { rows } = await pool.query('SELECT * FROM family_members ORDER BY created_at ASC');
       const members = rows.map(mapRow);
-      return new Response(JSON.stringify(members), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return res.status(200).json(members);
     } catch (error) {
       console.error(error);
-      return new Response(JSON.stringify({ error: 'Database error' }), { status: 500 });
+      return res.status(500).json({ error: 'Database error' });
     }
   }
 
   if (req.method === 'POST') {
     // Security check: Verify session token
-    const authHeader = req.headers.get('Authorization');
+    const authHeader = req.headers.authorization;
     const token = authHeader?.replace('Bearer ', '');
     
     if (!token || !(await verifySession(token))) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+      return res.status(401).json({ error: 'Unauthorized' });
     }
 
     // Get actor for audit log
@@ -54,7 +51,7 @@ export default async function handler(req: Request) {
     const actorName = user ? user.username : 'Unknown Admin';
 
     try {
-      const body = await req.json();
+      const body = req.body;
       
       const query = `
         INSERT INTO family_members (
@@ -101,14 +98,13 @@ export default async function handler(req: Request) {
         console.error("Audit Log Error", logErr);
       }
 
-      return new Response(JSON.stringify(mapRow(savedMember)), {
-         status: 200,
-         headers: { 'Content-Type': 'application/json' }
-      });
+      return res.status(200).json(mapRow(savedMember));
 
     } catch (error) {
       console.error(error);
-      return new Response(JSON.stringify({ error: 'Failed to save member' }), { status: 500 });
+      return res.status(500).json({ error: 'Failed to save member' });
     }
   }
+
+  return res.status(405).json({ error: 'Method not allowed' });
 }
