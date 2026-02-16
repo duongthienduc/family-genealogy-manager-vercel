@@ -160,20 +160,18 @@ const App: React.FC = () => {
   };
 
   const handleDeleteMember = async (id: string) => {
-      if (confirm(t('form.deleteConfirm'))) {
-        setIsDeleting(true);
-        try {
-            await familyService.deleteMember(id);
-            await loadData();
-            setSelectedMember(null);
-            setIsEditing(false);
-            addToast(t('toast.deleteSuccess'), 'success');
-        } catch (e) {
-            addToast(t('toast.deleteError'), 'error');
-        } finally {
-            setIsDeleting(false);
-        }
-      }
+    setIsDeleting(true);
+    try {
+        await familyService.deleteMember(id);
+        await loadData();
+        setSelectedMember(null);
+        setIsEditing(false);
+        addToast(t('toast.deleteSuccess'), 'success');
+    } catch (e) {
+        addToast(t('toast.deleteError'), 'error');
+    } finally {
+        setIsDeleting(false);
+    }
   };
 
   const handleExport = async () => {

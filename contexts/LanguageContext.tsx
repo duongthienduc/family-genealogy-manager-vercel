@@ -94,6 +94,7 @@ const translations = {
     'form.bio': 'Tiểu sử / Ghi chú',
     'form.unknown': 'Không rõ',
     'form.none': 'Không',
+    'form.deleteConfirmTitle': 'Xác nhận xóa',
     'form.deleteConfirm': 'Bạn có chắc muốn xóa thành viên này? Hành động này không thể hoàn tác.',
     'form.fileSizeError': 'Kích thước ảnh quá lớn. Vui lòng chọn ảnh dưới 5MB.',
 
@@ -189,6 +190,7 @@ const translations = {
     'form.bio': 'Biography / Notes',
     'form.unknown': 'Unknown',
     'form.none': 'None',
+    'form.deleteConfirmTitle': 'Confirm Delete',
     'form.deleteConfirm': 'Are you sure you want to delete this member? This cannot be undone.',
     'form.fileSizeError': 'File is too large. Max 5MB.',
 
