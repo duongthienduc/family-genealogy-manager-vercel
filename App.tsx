@@ -294,53 +294,56 @@ const App: React.FC = () => {
                         <Network size={16} className="mr-2" /> {t('nav.genealogy')}
                     </Button>
                     
-                    {/* Utilities Dropdown (was Admin) */}
-                    <div 
-                        className="relative"
-                        onMouseEnter={() => setIsAdminMenuOpen(true)}
-                        onMouseLeave={() => setIsAdminMenuOpen(false)}
+                    <Button 
+                        variant={view === 'calendar' ? 'primary' : 'ghost'} 
+                        size="sm" 
+                        onClick={() => setView('calendar')}
+                        className={view === 'calendar' ? '' : 'text-slate-600 dark:text-slate-400'}
                     >
-                        <button 
-                            className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                ['stats', 'calendar', 'users'].includes(view) 
-                                ? 'bg-blue-600 text-white dark:bg-blue-600 dark:text-white' 
-                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
-                            }`}
-                            onClick={() => setIsAdminMenuOpen(!isAdminMenuOpen)}
-                        >
-                            <Settings size={16} className="mr-1" />
-                            {t('nav.utilities')}
-                            <ChevronDown size={14} className={`ml-0.5 transition-transform ${isAdminMenuOpen ? 'rotate-180' : ''}`} />
-                        </button>
+                        <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
+                    </Button>
 
-                        {isAdminMenuOpen && (
-                            <div className="absolute left-0 top-full mt-1 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-left">
-                                <button 
-                                    onClick={() => { setView('stats'); setIsAdminMenuOpen(false); }}
-                                    className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'stats' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
-                                >
-                                    <LayoutDashboard size={16} /> {t('nav.stats')}
-                                </button>
-                                <button 
-                                    onClick={() => { setView('calendar'); setIsAdminMenuOpen(false); }}
-                                    className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'calendar' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
-                                >
-                                    <CalendarIcon size={16} /> {t('nav.calendar')}
-                                </button>
-                                {isSuperAdmin && (
-                                    <>
-                                        <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
-                                        <button 
-                                            onClick={() => { setView('users'); setIsAdminMenuOpen(false); }}
-                                            className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
-                                        >
-                                            <Users size={16} /> {t('admin.users')}
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                    <Button 
+                        variant={view === 'stats' ? 'primary' : 'ghost'} 
+                        size="sm" 
+                        onClick={() => setView('stats')}
+                        className={view === 'stats' ? '' : 'text-slate-600 dark:text-slate-400'}
+                    >
+                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
+                    </Button>
+                    
+                    {/* Administration Dropdown - Only for Super Admins */}
+                    {isSuperAdmin && (
+                        <div 
+                            className="relative"
+                            onMouseEnter={() => setIsAdminMenuOpen(true)}
+                            onMouseLeave={() => setIsAdminMenuOpen(false)}
+                        >
+                            <button 
+                                className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                    ['users'].includes(view) 
+                                    ? 'bg-blue-600 text-white dark:bg-blue-600 dark:text-white' 
+                                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                }`}
+                                onClick={() => setIsAdminMenuOpen(!isAdminMenuOpen)}
+                            >
+                                <Shield size={16} className="mr-1" />
+                                {t('nav.administration')}
+                                <ChevronDown size={14} className={`ml-0.5 transition-transform ${isAdminMenuOpen ? 'rotate-180' : ''}`} />
+                            </button>
+
+                            {isAdminMenuOpen && (
+                                <div className="absolute left-0 top-full mt-1 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-left">
+                                    <button 
+                                        onClick={() => { setView('users'); setIsAdminMenuOpen(false); }}
+                                        className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                    >
+                                        <Users size={16} /> {t('admin.users')}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </nav>
             </div>
 
@@ -453,17 +456,6 @@ const App: React.FC = () => {
                     >
                         <Network size={16} className="mr-2" /> {t('nav.genealogy')}
                     </Button>
-                    
-                    <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
-                    <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.utilities')}</div>
-
-                    <Button 
-                        variant={view === 'stats' ? 'primary' : 'ghost'} 
-                        className="justify-start"
-                        onClick={() => { setView('stats'); setSidebarOpen(false); }}
-                    >
-                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
-                    </Button>
                     <Button 
                         variant={view === 'calendar' ? 'primary' : 'ghost'} 
                         className="justify-start"
@@ -471,14 +463,26 @@ const App: React.FC = () => {
                     >
                         <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
                     </Button>
+                    <Button 
+                        variant={view === 'stats' ? 'primary' : 'ghost'} 
+                        className="justify-start"
+                        onClick={() => { setView('stats'); setSidebarOpen(false); }}
+                    >
+                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
+                    </Button>
+                    
                     {isSuperAdmin && (
-                         <Button 
-                            variant={view === 'users' ? 'primary' : 'ghost'} 
-                            className="justify-start"
-                            onClick={() => { setView('users'); setSidebarOpen(false); }}
-                        >
-                            <Users size={16} className="mr-2" /> {t('admin.users')}
-                        </Button>
+                        <>
+                            <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
+                            <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.administration')}</div>
+                            <Button 
+                                variant={view === 'users' ? 'primary' : 'ghost'} 
+                                className="justify-start"
+                                onClick={() => { setView('users'); setSidebarOpen(false); }}
+                            >
+                                <Users size={16} className="mr-2" /> {t('admin.users')}
+                            </Button>
+                        </>
                     )}
                     <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
                     {isAdmin && (
