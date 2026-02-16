@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { FamilyMember, Gender } from '../types';
-import { Calendar, Users, ScrollText, Sparkles, User, Cross } from 'lucide-react';
+import { Calendar, Users, ScrollText, User, Cross } from 'lucide-react';
 import Button from './Button';
-import { getHistoricalContext } from '../services/geminiService';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatName } from '../utils/textUtils';
 import { getThumbnailUrl } from '../utils/imageUtils';
+import AIInsightSection from './members/AIInsightSection';
 
 interface MemberDetailProps {
   member: FamilyMember;
@@ -16,8 +16,6 @@ interface MemberDetailProps {
 }
 
 const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose, onEdit, isAdmin }) => {
-  const [aiContext, setAiContext] = useState<string>('');
-  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const { t, language } = useLanguage();
 
   const getMemberName = (id?: string) => {
@@ -25,15 +23,6 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
     const m = allMembers.find(mem => mem.id === id);
     return m ? formatName(m.firstName, m.lastName, language) : t('form.unknown');
   };
-
-  const handleGetHistory = async () => {
-    if (!member.birthDate) return;
-    setLoadingHistory(true);
-    const year = new Date(member.birthDate).getFullYear();
-    const history = await getHistoricalContext(year, language);
-    setAiContext(history);
-    setLoadingHistory(false);
-  }
 
   return (
     <div className="space-y-6">
@@ -122,29 +111,7 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
       </div>
 
       {/* AI Section (Historical Context only) */}
-      <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between">
-           <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-            <Sparkles size={18} className="text-purple-500" /> {t('detail.aiInsights')}
-          </h4>
-        </div>
-        
-        <div className="w-full">
-             <div className="border border-blue-100 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/20 p-4 rounded-lg">
-                 <div className="flex justify-between items-center mb-2">
-                     <h5 className="font-medium text-blue-900 dark:text-blue-300 text-sm">{t('detail.aiHistory')} ({member.birthDate ? new Date(member.birthDate).getFullYear() : 'N/A'})</h5>
-                     <Button size="sm" variant="ghost" onClick={handleGetHistory} isLoading={loadingHistory} disabled={!member.birthDate} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-100 dark:hover:bg-blue-900/40">
-                        {aiContext ? t('btn.refresh') : t('btn.explore')}
-                     </Button>
-                </div>
-                {aiContext ? (
-                     <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">{aiContext}</div>
-                ) : (
-                    <p className="text-xs text-slate-400">{t('detail.seeHistory')}</p>
-                )}
-            </div>
-        </div>
-      </div>
+      <AIInsightSection birthDate={member.birthDate} />
       
       {/* Notes */}
       {member.notes && (
