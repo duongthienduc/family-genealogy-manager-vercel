@@ -151,28 +151,33 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     const links = g.selectAll(".link")
       .data(root.links(), (d: any) => `${d.source.data.id}-${d.target.data.id}`);
 
+    // Fix: When entering, we want the link to start at the source position (collapsed)
+    // d3.linkVertical x/y accessors receive the NODE, not the link.
+    // So we override target() to return source node, creating a zero-length path at source.
     links.enter().append("path")
       .attr("class", "link")
       .attr("fill", "none")
       .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
       .attr("stroke-width", 2)
       .attr("d", d3Any.linkVertical()
-          .x((d: any) => d.source.x)
-          .y((d: any) => d.source.y) as any
+          .source((d: any) => d.source)
+          .target((d: any) => d.source) // Start and end at source
+          .x((d: any) => d.x)
+          .y((d: any) => d.y)
       )
       .attr("opacity", 0)
       .transition().duration(transitionDuration)
       .attr("opacity", (d: any) => (isMatch(d.source) && isMatch(d.target)) || !searchTerm ? 1 : 0.2)
       .attr("d", d3Any.linkVertical()
           .x((d: any) => d.x)
-          .y((d: any) => d.y) as any
+          .y((d: any) => d.y)
       );
 
     links.transition().duration(transitionDuration)
       .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
       .attr("d", d3Any.linkVertical()
           .x((d: any) => d.x)
-          .y((d: any) => d.y) as any
+          .y((d: any) => d.y)
       )
       .attr("opacity", (d: any) => (isMatch(d.source) && isMatch(d.target)) || !searchTerm ? 1 : 0.2);
 
