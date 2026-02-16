@@ -287,6 +287,8 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                  const offset = d.mainWidth / 2 + spouseGap + d.spouseWidth / 2;
                  return `translate(${offset}, 0)`;
              })
+             .on("mousedown", (event: any) => event.stopPropagation())
+             .on("touchstart", (event: any) => event.stopPropagation())
              .on("click", (event: any, d: any) => {
                   event.stopPropagation();
                   if ((event.target as Element).classList.contains('toggle-btn')) {
@@ -478,6 +480,8 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         .attr("transform", `translate(0, ${cardHeight + 4})`)
         .style("cursor", "pointer")
         .style("opacity", (d: any) => (d.data.children || d.data._children || (d.data.children && d.data.children.length > 0)) ? 1 : 0)
+        .on("mousedown", (event: any) => event.stopPropagation())
+        .on("touchstart", (event: any) => event.stopPropagation())
         .on("click", (event: any, d: any) => {
             event.stopPropagation();
             toggleCollapse(d.data.id);
