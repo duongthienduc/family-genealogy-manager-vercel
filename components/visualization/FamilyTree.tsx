@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
 import * as d3 from 'd3';
 import { FamilyMember, Gender } from '../../types';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -13,7 +13,11 @@ interface FamilyTreeProps {
   isDarkMode?: boolean;
 }
 
-const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchTerm, isDarkMode }) => {
+export interface FamilyTreeRef {
+    exportPng: () => void;
+}
+
+const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemberClick, searchTerm, isDarkMode }, ref) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
@@ -23,6 +27,84 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
   // Zoom state handler for programmatic control
   const [zoomTransform, setZoomTransform] = useState<d3.ZoomTransform>(d3.zoomIdentity);
   const d3ZoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+
+  // Expose exportPng method to parent
+  useImperativeHandle(ref, () => ({
+      exportPng: () => {
+          if (!svgRef.current) return;
+          
+          const svg = svgRef.current;
+          
+          // 1. Get the bounds of the actual content (g.main-group)
+          // We look for the main group which contains all the nodes/links
+          const g = d3.select(svg).select('.main-group').node() as SVGGElement | null;
+          if (!g) return;
+          
+          const bbox = g.getBBox();
+          const padding = 40; // Pixels
+          const scale = 2; // High-res export
+          
+          // 2. Clone the SVG to manipulate it for export without touching the live DOM
+          const clone = svg.cloneNode(true) as SVGSVGElement;
+          const d3Clone = d3.select(clone);
+          
+          // 3. Reset transform on clone to ensure it fits in the canvas
+          // We need to translate it so the top-left of the bbox is at (padding, padding)
+          d3Clone.select('.main-group')
+             .attr('transform', `translate(${-bbox.x + padding}, ${-bbox.y + padding})`);
+             
+          // 4. Set explicit dimensions on the clone
+          const width = bbox.width + padding * 2;
+          const height = bbox.height + padding * 2;
+          
+          d3Clone.attr('width', width)
+                 .attr('height', height)
+                 .attr('viewBox', null) // Remove viewbox to force explicit sizing
+                 .style('background-color', isDarkMode ? '#0f172a' : '#f8fafc'); // Match theme
+
+          // Ensure font matches
+          d3Clone.style('font-family', 'Inter, sans-serif');
+
+          // 5. Serialize to String
+          const serializer = new XMLSerializer();
+          const svgString = serializer.serializeToString(clone);
+          
+          // 6. Create Blob and URL
+          const blob = new Blob([svgString], {type: 'image/svg+xml;charset=utf-8'});
+          const url = URL.createObjectURL(blob);
+          
+          // 7. Draw to Canvas
+          const img = new Image();
+          img.onload = () => {
+              const canvas = document.createElement('canvas');
+              canvas.width = width * scale;
+              canvas.height = height * scale;
+              const ctx = canvas.getContext('2d');
+              
+              if (ctx) {
+                  // Fill Background
+                  ctx.fillStyle = isDarkMode ? '#0f172a' : '#f8fafc';
+                  ctx.fillRect(0, 0, canvas.width, canvas.height);
+                  
+                  // Draw SVG
+                  ctx.scale(scale, scale);
+                  ctx.drawImage(img, 0, 0);
+                  
+                  // Download
+                  const pngUrl = canvas.toDataURL('image/png');
+                  const link = document.createElement('a');
+                  link.href = pngUrl;
+                  link.download = `family-tree-${new Date().toISOString().split('T')[0]}.png`;
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+              }
+              
+              URL.revokeObjectURL(url);
+          };
+          img.src = url;
+      }
+  }));
 
   // Resize observer to ensure the SVG fills the container
   useEffect(() => {
@@ -386,6 +468,8 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                     .attr("cy", avatarCenterY)
                     .attr("r", avatarRadius);
                 
+                // Note: Using xlink:href for compatibility, but ensure crossOrigin is handled
+                // upstream if extracting to canvas, or images might be lost in export if blocked by CORS.
                 g.append("image")
                     .attr("xlink:href", thumbnailUrl)
                     .attr("x", -avatarRadius)
@@ -393,7 +477,8 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                     .attr("width", avatarRadius * 2)
                     .attr("height", avatarRadius * 2)
                     .attr("preserveAspectRatio", "xMidYMid slice")
-                    .attr("clip-path", `url(#${uniqueId})`);
+                    .attr("clip-path", `url(#${uniqueId})`)
+                    .attr("crossorigin", "anonymous"); 
             }
         });
 
@@ -573,6 +658,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       </div>
     </div>
   );
-};
+});
 
 export default FamilyTree;

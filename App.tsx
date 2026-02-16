@@ -3,7 +3,7 @@ import { useLanguage } from './contexts/LanguageContext';
 import * as familyService from './services/familyService';
 import { FamilyMember, TreeStats, Role, User as UserType } from './types';
 import { INITIAL_MEMBERS } from './constants';
-import FamilyTree from './components/visualization/FamilyTree';
+import FamilyTree, { FamilyTreeRef } from './components/visualization/FamilyTree';
 import MemberTable from './components/members/MemberTable';
 import Dashboard from './components/dashboard/Dashboard';
 import UserManagement from './components/admin/UserManagement';
@@ -18,7 +18,7 @@ import Input from './components/ui/Input';
 import { Toast, ToastMessage } from './components/ui/Toast';
 import { formatName } from './utils/textUtils';
 import { 
-  User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
+  User, Key, LogOut, Search, Moon, Sun, Plus, ImageDown,
   LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, Calendar as CalendarIcon,
   Settings, ChevronDown, Table as TableIcon
 } from 'lucide-react';
@@ -49,6 +49,9 @@ const App: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  // Refs
+  const treeRef = useRef<FamilyTreeRef>(null);
   
   // User Menu State
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -302,18 +305,9 @@ const App: React.FC = () => {
                     >
                         <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
                     </Button>
-
-                    <Button 
-                        variant={view === 'stats' ? 'primary' : 'ghost'} 
-                        size="sm" 
-                        onClick={() => setView('stats')}
-                        className={view === 'stats' ? '' : 'text-slate-600 dark:text-slate-400'}
-                    >
-                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
-                    </Button>
                     
-                    {/* Administration Dropdown - Only for Super Admins */}
-                    {isSuperAdmin && (
+                    {/* Administration Dropdown - Visible to all Admins */}
+                    {isAdmin && (
                         <div 
                             className="relative"
                             onMouseEnter={() => setIsAdminMenuOpen(true)}
@@ -321,7 +315,7 @@ const App: React.FC = () => {
                         >
                             <button 
                                 className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                    ['users'].includes(view) 
+                                    ['users', 'stats'].includes(view) 
                                     ? 'bg-blue-600 text-white dark:bg-blue-600 dark:text-white' 
                                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
                                 }`}
@@ -335,11 +329,23 @@ const App: React.FC = () => {
                             {isAdminMenuOpen && (
                                 <div className="absolute left-0 top-full mt-1 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-left">
                                     <button 
-                                        onClick={() => { setView('users'); setIsAdminMenuOpen(false); }}
-                                        className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                        onClick={() => { setView('stats'); setIsAdminMenuOpen(false); }}
+                                        className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'stats' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
                                     >
-                                        <Users size={16} /> {t('admin.users')}
+                                        <LayoutDashboard size={16} /> {t('nav.stats')}
                                     </button>
+
+                                    {isSuperAdmin && (
+                                        <>
+                                            <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
+                                            <button 
+                                                onClick={() => { setView('users'); setIsAdminMenuOpen(false); }}
+                                                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                            >
+                                                <Users size={16} /> {t('admin.users')}
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -349,7 +355,7 @@ const App: React.FC = () => {
 
             <div className="flex items-center gap-2 flex-1 justify-end">
                 {/* Search Bar - Hide in calendar/users views */}
-                {view !== 'calendar' && view !== 'users' && (
+                {view !== 'calendar' && view !== 'users' && view !== 'stats' && (
                     <div className="relative max-w-xs w-full hidden sm:block">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                         <input 
@@ -361,11 +367,6 @@ const App: React.FC = () => {
                         />
                     </div>
                 )}
-
-                 {/* Export Button */}
-                 <Button variant="ghost" size="sm" onClick={familyService.exportData} title={t('btn.export')} className="hidden sm:flex">
-                    <Download size={18} />
-                </Button>
 
                  {/* Theme Toggle */}
                  <button 
@@ -463,25 +464,29 @@ const App: React.FC = () => {
                     >
                         <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
                     </Button>
-                    <Button 
-                        variant={view === 'stats' ? 'primary' : 'ghost'} 
-                        className="justify-start"
-                        onClick={() => { setView('stats'); setSidebarOpen(false); }}
-                    >
-                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
-                    </Button>
                     
-                    {isSuperAdmin && (
+                    {isAdmin && (
                         <>
                             <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
                             <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.administration')}</div>
+                            
                             <Button 
-                                variant={view === 'users' ? 'primary' : 'ghost'} 
+                                variant={view === 'stats' ? 'primary' : 'ghost'} 
                                 className="justify-start"
-                                onClick={() => { setView('users'); setSidebarOpen(false); }}
+                                onClick={() => { setView('stats'); setSidebarOpen(false); }}
                             >
-                                <Users size={16} className="mr-2" /> {t('admin.users')}
+                                <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
                             </Button>
+
+                            {isSuperAdmin && (
+                                <Button 
+                                    variant={view === 'users' ? 'primary' : 'ghost'} 
+                                    className="justify-start"
+                                    onClick={() => { setView('users'); setSidebarOpen(false); }}
+                                >
+                                    <Users size={16} className="mr-2" /> {t('admin.users')}
+                                </Button>
+                            )}
                         </>
                     )}
                     <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
@@ -504,6 +509,7 @@ const App: React.FC = () => {
                      {displayMode === 'tree' ? (
                        <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
                            <FamilyTree 
+                              ref={treeRef}
                               members={members} 
                               onMemberClick={handleMemberClick}
                               searchTerm={searchTerm}
@@ -546,16 +552,30 @@ const App: React.FC = () => {
         <div className="fixed bottom-6 right-6 z-40 flex flex-col gap-3 items-end">
              {/* View Switcher - Visible in Genealogy View */}
              {view === 'genealogy' && (
-                <button
-                    onClick={() => setDisplayMode(prev => prev === 'tree' ? 'table' : 'tree')}
-                    className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
-                    title={displayMode === 'tree' ? t('btn.switchToTable') : t('btn.switchToTree')}
-                >
-                    {displayMode === 'tree' ? <List size={24} /> : <Network size={24} />}
-                    <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
-                        {displayMode === 'tree' ? t('nav.table') : t('nav.tree')}
-                    </span>
-                </button>
+                <>
+                    {displayMode === 'tree' && (
+                         <button
+                            onClick={() => treeRef.current?.exportPng()}
+                            className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
+                            title={t('btn.exportPng')}
+                        >
+                            <ImageDown size={24} />
+                            <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
+                                {t('btn.exportPng')}
+                            </span>
+                        </button>
+                    )}
+                    <button
+                        onClick={() => setDisplayMode(prev => prev === 'tree' ? 'table' : 'tree')}
+                        className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
+                        title={displayMode === 'tree' ? t('btn.switchToTable') : t('btn.switchToTree')}
+                    >
+                        {displayMode === 'tree' ? <List size={24} /> : <Network size={24} />}
+                        <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
+                            {displayMode === 'tree' ? t('nav.table') : t('nav.tree')}
+                        </span>
+                    </button>
+                </>
              )}
 
              {/* Add Member - Visible to Admin */}
