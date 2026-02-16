@@ -206,18 +206,22 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
           const target = d.target;
           
           let sourceX = source.x;
-          // Center source point between member and spouse if spouse exists for better balance
+          let sourceY = source.y + cardHeight; // Default: start from bottom of card
+          
+          // If spouse exists, center the source point between them and start from the spouse connector line
           if (source.data.spouse) {
              const spouseOffset = source.mainWidth / 2 + spouseGap + source.spouseWidth / 2;
              sourceX = source.x + spouseOffset / 2;
+             sourceY = source.y + cardHeight / 2;
           }
           
-          const sourceY = source.y + cardHeight;
           const targetX = target.x;
           const targetY = target.y;
           
-          // Mid-point Y for the elbow
-          const midY = sourceY + (targetY - sourceY) / 2;
+          // Calculate midY based on the gap between the bottom of the source card(s) and the top of the target card
+          // This ensures the horizontal bar is always in the space between generations, regardless of where the line starts
+          const cardBottomY = source.y + cardHeight;
+          const midY = cardBottomY + (targetY - cardBottomY) / 2;
 
           // Move down, then horizontal, then down (Manhattan routing)
           return `M${sourceX},${sourceY} V${midY} H${targetX} V${targetY}`;
