@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { FamilyMember, Gender } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
-import { formatName } from '../utils/textUtils';
+import { formatName, normalizeSearchText } from '../utils/textUtils';
 import { getThumbnailUrl } from '../utils/imageUtils';
+import { Minus, Plus, Maximize, RotateCcw } from 'lucide-react';
 
 interface FamilyTreeProps {
   members: FamilyMember[];
@@ -18,6 +19,10 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const { t, language } = useLanguage();
+  
+  // Zoom state handler for programmatic control
+  const [zoomTransform, setZoomTransform] = useState<d3.ZoomTransform>(d3.zoomIdentity);
+  const d3ZoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
 
   // Resize observer to ensure the SVG fills the container
   useEffect(() => {
@@ -25,7 +30,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       const resizeObserver = new ResizeObserver((entries) => {
           for (const entry of entries) {
               const { width, height } = entry.contentRect;
-              // Only update if dimensions actually change and are non-zero
               if (width > 0 && height > 0) {
                   setDimensions({ width, height });
               }
@@ -43,7 +47,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     // 1. Prepare Data Deep Copy
     const data = JSON.parse(JSON.stringify(members)) as (FamilyMember & { spouse?: any, children?: any[], _children?: any[] })[];
 
-    // 2. Advanced Root Selection Strategy
+    // 2. Root Selection
     const isSpouseOfChild = (m: FamilyMember) => {
         return m.spouseIds.some(spouseId => {
             const spouse = members.find(x => x.id === spouseId);
@@ -124,15 +128,17 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     const zoom = d3Any.zoom()
         .scaleExtent([0.1, 3])
         .on("zoom", (event: any) => {
-        g.attr("transform", event.transform);
+            g.attr("transform", event.transform);
+            setZoomTransform(event.transform);
         });
     
+    d3ZoomRef.current = zoom;
     svg.call(zoom);
 
     // Tree Layout Configuration
     const cardHeight = 110; 
-    const minCardWidth = 140; 
-    const spouseGap = 60; // Increased spacing
+    const minCardWidth = 160; 
+    const spouseGap = 50; 
 
     // --- Dynamic Width Calculation ---
     const ctx = document.createElement("canvas").getContext("2d");
@@ -158,13 +164,14 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     const treeLayout = d3Any.tree()
         .nodeSize([1, 180]) 
         .separation((a: any, b: any) => {
-            const gap = 30;
-            const extra = a.parent === b.parent ? 0 : 50; 
+            const gap = 20;
+            const extra = a.parent === b.parent ? 0 : 40; 
             return a.rightDimension + b.leftDimension + gap + extra;
         });
     
     treeLayout(root);
 
+    // Calculate Bounds
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -181,34 +188,64 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     });
 
     const treeWidth = maxX - minX;
-    
+
     const isMatch = (d: any) => {
         if (!searchTerm) return true;
-        const name = formatName(d.data.firstName, d.data.lastName, language).toLowerCase();
-        let match = name.includes(searchTerm.toLowerCase());
+        const term = normalizeSearchText(searchTerm);
+        
+        const name = normalizeSearchText(formatName(d.data.firstName, d.data.lastName, language));
+        let match = name.includes(term);
+        
         if (!match && d.data.spouse) {
-             const spouseName = formatName(d.data.spouse.firstName, d.data.spouse.lastName, language).toLowerCase();
-             match = spouseName.includes(searchTerm.toLowerCase());
+             const spouseName = normalizeSearchText(formatName(d.data.spouse.firstName, d.data.spouse.lastName, language));
+             match = spouseName.includes(term);
         }
         return match;
     };
 
-    // --- Links (Orthogonal/Square Lines) ---
-    const links = g.selectAll(".link")
+    // --- Improved Rounded Links ---
+    // Helper for generating path with rounded corners
+    const drawRoundedLink = (source: {x: number, y: number}, target: {x: number, y: number}, midY: number) => {
+        const radius = 10; // Corner radius
+        
+        // Vertical down
+        let path = `M${source.x},${source.y}`;
+        
+        // To vertical mid point (minus radius)
+        path += ` L${source.x},${midY - radius}`;
+        
+        // Curve 1
+        const directionX = target.x > source.x ? 1 : -1;
+        path += ` Q${source.x},${midY} ${source.x + (radius * directionX)},${midY}`;
+        
+        // Horizontal to target x (minus radius)
+        path += ` L${target.x - (radius * directionX)},${midY}`;
+        
+        // Curve 2
+        path += ` Q${target.x},${midY} ${target.x},${midY + radius}`;
+        
+        // Vertical down to target
+        path += ` L${target.x},${target.y}`;
+        
+        return path;
+    };
+
+    // Draw Links
+    g.selectAll(".link")
       .data(root.links())
       .enter().append("path")
       .attr("class", "link")
       .attr("fill", "none")
       .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
-      .attr("stroke-width", 2)
+      .attr("stroke-width", 1.5)
       .attr("d", (d: any) => {
           const source = d.source;
           const target = d.target;
           
           let sourceX = source.x;
-          let sourceY = source.y + cardHeight; // Default: start from bottom of card
+          let sourceY = source.y + cardHeight; // Bottom of card
           
-          // If spouse exists, center the source point between them and start from the spouse connector line
+          // Spouse connection logic
           if (source.data.spouse) {
              const spouseOffset = source.mainWidth / 2 + spouseGap + source.spouseWidth / 2;
              sourceX = source.x + spouseOffset / 2;
@@ -217,16 +254,18 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
           
           const targetX = target.x;
           const targetY = target.y;
-          
-          // Calculate midY based on the gap between the bottom of the source card(s) and the top of the target card
-          // This ensures the horizontal bar is always in the space between generations, regardless of where the line starts
           const cardBottomY = source.y + cardHeight;
           const midY = cardBottomY + (targetY - cardBottomY) / 2;
 
-          // Move down, then horizontal, then down (Manhattan routing)
-          return `M${sourceX},${sourceY} V${midY} H${targetX} V${targetY}`;
+          // If straight vertical line (unlikely but possible)
+          if (Math.abs(sourceX - targetX) < 1) {
+              return `M${sourceX},${sourceY} V${targetY}`;
+          }
+
+          // Use improved rounded path
+          return drawRoundedLink({x: sourceX, y: sourceY}, {x: targetX, y: targetY}, midY);
       })
-      .attr("opacity", (d: any) => (isMatch(d.source) && isMatch(d.target)) || !searchTerm ? 1 : 0.2);
+      .attr("opacity", (d: any) => (isMatch(d.source) && isMatch(d.target)) || !searchTerm ? 1 : 0.1);
 
 
     // --- Nodes ---
@@ -235,8 +274,9 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .enter().append("g")
       .attr("class", "node")
       .attr("transform", (d: any) => `translate(${d.x},${d.y})`)
-      .style("opacity", (d: any) => isMatch(d) || !searchTerm ? 1 : 0.3)
-      .style("cursor", "pointer");
+      .style("opacity", (d: any) => isMatch(d) || !searchTerm ? 1 : 0.2)
+      .style("cursor", "pointer")
+      .style("transition", "opacity 0.3s ease");
 
     const appendMemberCard = (selection: any, isSpouse = false) => {
         
@@ -254,39 +294,51 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                   }
                   const member = isSpouse ? d.data.spouse : d.data;
                   if (member) onMemberClick(member);
+             })
+             // Hover effect handled via CSS logic in fill, but simple pointer
+             .on("mouseover", function() {
+                 d3Any.select(this).select("rect").attr("stroke-width", 2);
+             })
+             .on("mouseout", function() {
+                 d3Any.select(this).select("rect").attr("stroke-width", 1);
              });
         
         const getWidth = (d: any) => isSpouse ? d.spouseWidth : d.mainWidth;
 
-        // Background Rect
+        // Card Shadow/Background
         group.append("rect")
           .attr("x", (d: any) => -getWidth(d) / 2)
           .attr("y", 0) 
           .attr("width", (d: any) => getWidth(d))
           .attr("height", cardHeight)
-          .attr("rx", 12) 
+          .attr("rx", 16) // More rounded
           .attr("class", isSpouse ? "spouse-bg" : "node-bg")
           .attr("stroke-width", 1)
           .attr("fill", (d: any) => {
+              // Enhanced gradients or colors
+              const mem = isSpouse ? d.data.spouse : d.data;
               if (isDarkMode) return "#1e293b";
-              return "#ffffff"; 
+              // Subtle gradient based on gender for light mode
+              return mem?.gender === Gender.MALE ? "url(#maleGradient)" : 
+                     mem?.gender === Gender.FEMALE ? "url(#femaleGradient)" : "#ffffff";
           })
           .attr("stroke", (d: any) => {
               const mem = isSpouse ? d.data.spouse : d.data;
               if (isDarkMode) return mem?.gender === Gender.MALE ? '#3b82f6' : '#ec4899'; 
-              return mem?.gender === Gender.MALE ? '#bfdbfe' : '#fbcfe8';
+              return mem?.gender === Gender.MALE ? '#93c5fd' : '#f9a8d4';
           })
-          .attr("filter", isDarkMode ? "" : "drop-shadow(0px 2px 4px rgba(0,0,0,0.05))");
+          .attr("filter", isDarkMode ? "" : "drop-shadow(0px 4px 6px rgba(0,0,0,0.05))");
 
-        const avatarRadius = 30; 
-        const avatarCenterY = 35; 
+        const avatarRadius = 28; 
+        const avatarCenterY = 32; 
 
-        // Avatar
-        group.append("circle")
+        // Avatar Circle
+        const avatarGroup = group.append("g");
+        
+        avatarGroup.append("circle")
             .attr("cx", 0)
             .attr("cy", avatarCenterY)
             .attr("r", avatarRadius)
-            .attr("class", "photo-bg")
             .attr("fill", (d: any) => {
                 const mem = isSpouse ? d.data.spouse : d.data;
                 if (isDarkMode) return "#334155";
@@ -299,22 +351,24 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
             })
             .attr("stroke-width", 1);
         
-        group.append("text")
+        // Initial if no photo
+        avatarGroup.append("text")
             .attr("x", 0)
             .attr("y", avatarCenterY + 6)
             .attr("text-anchor", "middle")
-            .attr("font-size", "20px")
-            .attr("font-weight", "500")
+            .attr("font-size", "18px")
+            .attr("font-weight", "600")
             .attr("fill", "#64748b")
             .text((d: any) => {
                 const mem = isSpouse ? d.data.spouse : d.data;
                 return mem?.firstName?.[0] || '?';
             });
             
+        // Photo Image
         group.each(function(d: any) {
             const mem = isSpouse ? d.data.spouse : d.data;
             if (mem && mem.photoUrl) {
-                const thumbnailUrl = getThumbnailUrl(mem.photoUrl, 120, 120);
+                const thumbnailUrl = getThumbnailUrl(mem.photoUrl, 100, 100);
                 const uniqueId = `clip-${mem.id}-${isSpouse ? 's' : 'm'}`;
                 const g = d3Any.select(this);
                 
@@ -336,26 +390,37 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
             }
         });
 
+        // Deceased Indicator (Grayscale filter + stroke)
+        group.each(function(d: any) {
+             const mem = isSpouse ? d.data.spouse : d.data;
+             if (!mem?.isAlive) {
+                 // Add a small cross icon or visually dampen the avatar
+                 d3Any.select(this).select("circle").attr("filter", "grayscale(100%)");
+                 d3Any.select(this).select("image").attr("filter", "grayscale(100%)");
+             }
+        });
+
         // Name
         group.append("text")
           .attr("x", 0)
-          .attr("y", avatarCenterY + avatarRadius + 20)
+          .attr("y", avatarCenterY + avatarRadius + 22)
           .attr("text-anchor", "middle")
-          .attr("font-size", "14px")
+          .attr("font-size", "13px")
           .attr("font-weight", "600")
           .attr("fill", isDarkMode ? "#f1f5f9" : "#1e293b")
+          .style("text-transform", "capitalize")
           .text((d: any) => {
               const mem = isSpouse ? d.data.spouse : d.data;
               const name = formatName(mem?.firstName, mem?.lastName, language);
-              return name;
+              return name.length > 18 ? name.substring(0, 16) + '...' : name;
           });
 
         // Dates
         group.append("text")
           .attr("x", 0)
-          .attr("y", avatarCenterY + avatarRadius + 36)
+          .attr("y", avatarCenterY + avatarRadius + 38)
           .attr("text-anchor", "middle")
-          .attr("font-size", "11px")
+          .attr("font-size", "10px")
           .attr("fill", isDarkMode ? "#94a3b8" : "#64748b")
           .text((d: any) => {
             const mem = isSpouse ? d.data.spouse : d.data;
@@ -368,6 +433,27 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         return group;
     };
 
+    // Defs for Gradients
+    const defs = svg.append("defs");
+    
+    const maleGradient = defs.append("linearGradient")
+        .attr("id", "maleGradient")
+        .attr("x1", "0%")
+        .attr("y1", "0%")
+        .attr("x2", "0%")
+        .attr("y2", "100%");
+    maleGradient.append("stop").attr("offset", "0%").attr("stop-color", "#ffffff");
+    maleGradient.append("stop").attr("offset", "100%").attr("stop-color", "#eff6ff"); // light blue
+
+    const femaleGradient = defs.append("linearGradient")
+        .attr("id", "femaleGradient")
+        .attr("x1", "0%")
+        .attr("y1", "0%")
+        .attr("x2", "0%")
+        .attr("y2", "100%");
+    femaleGradient.append("stop").attr("offset", "0%").attr("stop-color", "#ffffff");
+    femaleGradient.append("stop").attr("offset", "100%").attr("stop-color", "#fdf2f8"); // light pink
+
     appendMemberCard(nodes, false);
 
     // Draw Spouse (if exists)
@@ -375,14 +461,22 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         if (d.data.spouse) {
             const el = d3Any.select(this);
             
-            // Draw connector line between spouses
+            // Draw connector line between spouses (dashed for visual distinction)
             el.append("line")
                 .attr("x1", d.mainWidth / 2)
                 .attr("y1", cardHeight / 2) 
                 .attr("x2", d.mainWidth / 2 + spouseGap)
                 .attr("y2", cardHeight / 2)
                 .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
-                .attr("stroke-width", 2);
+                .attr("stroke-width", 1.5)
+                .attr("stroke-dasharray", "4,2");
+
+            // Heart icon or simple circle in the middle of spouse line
+            el.append("circle")
+                .attr("cx", d.mainWidth / 2 + spouseGap / 2)
+                .attr("cy", cardHeight / 2)
+                .attr("r", 3)
+                .attr("fill", isDarkMode ? "#475569" : "#cbd5e1");
 
             appendMemberCard(el, true);
         }
@@ -390,7 +484,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
     const toggleBtn = nodes.append("g")
         .attr("class", "toggle-group")
-        .attr("transform", `translate(0, ${cardHeight + 8})`)
+        .attr("transform", `translate(0, ${cardHeight + 4})`)
         .style("cursor", "pointer")
         .style("opacity", (d: any) => (d.data.children || d.data._children || (d.data.children && d.data.children.length > 0)) ? 1 : 0)
         .on("click", (event: any, d: any) => {
@@ -399,28 +493,34 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         });
 
     toggleBtn.append("circle")
-        .attr("r", 10)
-        .attr("stroke-width", 1)
+        .attr("r", 9)
         .attr("fill", isDarkMode ? "#1e293b" : "#ffffff")
         .attr("stroke", isDarkMode ? "#475569" : "#94a3b8")
-        .attr("class", "toggle-btn");
+        .attr("stroke-width", 1.5)
+        .attr("class", "toggle-btn shadow-sm");
 
     toggleBtn.append("text")
-        .attr("dy", 4)
+        .attr("dy", 3)
         .attr("text-anchor", "middle")
         .attr("font-size", "12px")
         .attr("font-weight", "bold")
-        .attr("fill", "#64748b")
+        .attr("fill", isDarkMode ? "#94a3b8" : "#64748b")
         .attr("class", "toggle-btn pointer-events-none")
         .text((d: any) => collapsedIds.has(d.data.id) ? "+" : "-");
 
-    if (treeWidth > 0) {
-        const scale = Math.min(0.8, width / (treeWidth + 100));
+    // Only auto-center on initial load or empty state, not every render to avoid jumps
+    // But since we redraw everything, we need to maintain position or center intelligently.
+    // Here we maintain basic centering logic if tree fits.
+    if (treeWidth > 0 && zoomTransform.k === 1 && zoomTransform.x === 0 && zoomTransform.y === 0) {
+        const scale = Math.min(0.9, width / (treeWidth + 100));
         const centerX = (minX + maxX) / 2;
         const tX = width/2 - centerX * scale;
         const tY = 50; 
-
+        
         svg.call(zoom.transform, d3Any.zoomIdentity.translate(tX, tY).scale(scale));
+    } else {
+        // Restore previous zoom if available (React state)
+        // Note: D3 handles its own internal state, so we just let D3 be unless we need to force reset
     }
 
   }, [members, dimensions, collapsedIds, onMemberClick, searchTerm, isDarkMode, language]);
@@ -437,10 +537,46 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       });
   };
 
+  // Zoom Controls
+  const handleZoomIn = () => {
+    if (svgRef.current && d3ZoomRef.current) {
+        d3.select(svgRef.current).transition().duration(300).call(d3ZoomRef.current.scaleBy, 1.2);
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (svgRef.current && d3ZoomRef.current) {
+        d3.select(svgRef.current).transition().duration(300).call(d3ZoomRef.current.scaleBy, 0.8);
+    }
+  };
+
+  const handleResetZoom = () => {
+     if (svgRef.current && d3ZoomRef.current) {
+        // Simple reset to center (approximate for now, logic duplicated from effect for robustness)
+        d3.select(svgRef.current).transition().duration(500).call(d3ZoomRef.current.transform, d3.zoomIdentity.translate(dimensions.width/2, 50).scale(1));
+     }
+  };
+
   return (
-    <div ref={wrapperRef} className="w-full h-full bg-slate-50 dark:bg-slate-900 overflow-hidden relative border border-slate-200 dark:border-slate-800 rounded-xl shadow-inner transition-colors duration-200">
+    <div ref={wrapperRef} className="w-full h-full bg-slate-50 dark:bg-slate-900 overflow-hidden relative border border-slate-200 dark:border-slate-800 rounded-xl shadow-inner transition-colors duration-200 group">
       <svg ref={svgRef} width="100%" height="100%" className="cursor-grab active:cursor-grabbing block"></svg>
-      <div className="absolute bottom-4 right-4 bg-white/80 dark:bg-slate-800/80 backdrop-blur p-2 rounded-lg text-xs text-slate-500 dark:text-slate-400 shadow border dark:border-slate-700 pointer-events-none select-none">
+      
+      {/* Interactive Controls */}
+      <div className="absolute bottom-4 right-4 flex flex-col gap-2">
+         <div className="bg-white/90 dark:bg-slate-800/90 backdrop-blur p-1 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 flex flex-col gap-1">
+            <button onClick={handleZoomIn} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md text-slate-600 dark:text-slate-300" title="Zoom In">
+                <Plus size={18} />
+            </button>
+            <button onClick={handleZoomOut} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md text-slate-600 dark:text-slate-300" title="Zoom Out">
+                <Minus size={18} />
+            </button>
+             <button onClick={handleResetZoom} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md text-slate-600 dark:text-slate-300" title="Reset View">
+                <RotateCcw size={18} />
+            </button>
+         </div>
+      </div>
+      
+      <div className="absolute top-4 right-4 bg-white/80 dark:bg-slate-800/80 backdrop-blur px-3 py-1 rounded-full text-xs text-slate-500 dark:text-slate-400 shadow-sm border dark:border-slate-700 pointer-events-none select-none opacity-0 group-hover:opacity-100 transition-opacity">
         {t('tree.scrollZoom')}
       </div>
     </div>

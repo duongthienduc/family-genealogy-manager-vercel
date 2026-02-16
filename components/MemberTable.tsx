@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { FamilyMember, Gender } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
-import { formatName } from '../utils/textUtils';
+import { formatName, normalizeSearchText } from '../utils/textUtils';
 import { getThumbnailUrl } from '../utils/imageUtils';
 import Button from './Button';
 import { Edit2, Eye, Trash2, ArrowUpDown, User } from 'lucide-react';
@@ -43,9 +43,9 @@ const MemberTable: React.FC<MemberTableProps> = ({
 
     // Filter
     if (searchTerm) {
-      const lowerTerm = searchTerm.toLowerCase();
+      const lowerTerm = normalizeSearchText(searchTerm);
       result = result.filter(m => 
-        formatName(m.firstName, m.lastName, language).toLowerCase().includes(lowerTerm)
+        normalizeSearchText(formatName(m.firstName, m.lastName, language)).includes(lowerTerm)
       );
     }
 

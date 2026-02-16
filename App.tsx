@@ -12,7 +12,7 @@ import Input from './components/Input';
 import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, GripHorizontal } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { Toast, ToastMessage, ToastType } from './components/Toast';
-import { formatName } from './utils/textUtils';
+import { formatName, normalizeSearchText } from './utils/textUtils';
 
 const App: React.FC = () => {
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -195,9 +195,10 @@ const App: React.FC = () => {
   }
 
   // Filter for search suggestion dropdown
-  const filteredMembers = members.filter(m => 
-    formatName(m.firstName, m.lastName, language).toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredMembers = members.filter(m => {
+    const fullName = formatName(m.firstName, m.lastName, language);
+    return normalizeSearchText(fullName).includes(normalizeSearchText(searchTerm));
+  });
 
   const stats: TreeStats = familyService.calculateStats(members);
 
