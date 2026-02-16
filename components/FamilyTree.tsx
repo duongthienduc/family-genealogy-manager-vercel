@@ -148,21 +148,47 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     
     svg.call(zoom);
 
-    // Tree Layout
-    // Adjusted nodeSize to accommodate potential spouse nodes
-    const cardWidth = 200;
+    // Tree Layout Configuration
     const cardHeight = 70;
     const spouseGap = 20;
 
+    // --- Dynamic Width Calculation ---
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (ctx) ctx.font = "bold 14px Inter, sans-serif";
+
+    // Pre-calculate widths for all nodes
+    root.each((d: any) => {
+        const getName = (m: any) => formatName(m.firstName, m.lastName, language);
+        
+        // 1. Measure Main Member
+        const mainName = getName(d.data);
+        const mainTextWidth = ctx ? ctx.measureText(mainName).width : mainName.length * 8;
+        // Base width 200, but expand if text is long. 
+        // 80px = 70px (left offset for text) + 10px (right padding)
+        d.mainWidth = Math.max(200, Math.ceil(mainTextWidth + 85)); 
+        
+        // 2. Measure Spouse Member (if exists)
+        if (d.data.spouse) {
+            const spouseName = getName(d.data.spouse);
+            const spouseTextWidth = ctx ? ctx.measureText(spouseName).width : spouseName.length * 8;
+            d.spouseWidth = Math.max(200, Math.ceil(spouseTextWidth + 85));
+        }
+
+        // 3. Store Dimensions for Layout
+        // d.leftDimension: Distance from center (d.x) to left edge
+        // d.rightDimension: Distance from center (d.x) to right edge
+        
+        d.leftDimension = d.mainWidth / 2;
+        d.rightDimension = d.mainWidth / 2 + (d.data.spouse ? (spouseGap + d.spouseWidth) : 0);
+    });
+
     const treeLayout = d3Any.tree()
-        .nodeSize([300, 220]) // Base size [width, height]
+        .nodeSize([1, 250]) // x=1 enables raw pixel separation, y=250 vertical spacing
         .separation((a: any, b: any) => {
-            let sep = 1.1;
-            // If the left node (a) has a spouse, we need significantly more space
-            if (a.data.spouse) sep += 0.7; 
-            // If they are cousins (different parents), add more gap
-            if (a.parent !== b.parent) sep += 0.5;
-            return sep;
+            const gap = 20;
+            const extra = a.parent === b.parent ? 0 : 40; // Extra gap for cousins
+            // Distance required = right extent of A + left extent of B
+            return a.rightDimension + b.leftDimension + gap + extra;
         });
     
     treeLayout(root);
@@ -174,16 +200,8 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     let maxY = -Infinity;
 
     root.each((d: any) => {
-        const nodeWidth = d.data.spouse ? (cardWidth * 2 + spouseGap) : cardWidth;
-        // Nodes are centered at d.x. 
-        // If single: left = d.x - cardWidth/2, right = d.x + cardWidth/2
-        // If spouse: left = d.x - cardWidth/2, right = d.x + cardWidth/2 + spouseGap + cardWidth
-        
-        // Wait, my rendering logic translates spouse to the right.
-        // Let's assume standard single node center at d.x
-        
-        const leftBound = d.x - cardWidth/2;
-        const rightBound = d.x + cardWidth/2 + (d.data.spouse ? (spouseGap + cardWidth) : 0);
+        const leftBound = d.x - d.leftDimension;
+        const rightBound = d.x + d.rightDimension;
         
         if (leftBound < minX) minX = leftBound;
         if (rightBound > maxX) maxX = rightBound;
@@ -236,10 +254,14 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
     // --- Helper to draw a Member Card ---
     const appendMemberCard = (selection: any, isSpouse = false) => {
-        const xOffset = isSpouse ? (cardWidth/2 + spouseGap + cardWidth/2) : 0;
         
         const group = selection.append("g")
-             .attr("transform", `translate(${xOffset}, 0)`)
+             .attr("transform", function(d: any) {
+                 if (!isSpouse) return "translate(0,0)";
+                 // Calculate offset for spouse based on dynamic widths
+                 const offset = d.mainWidth / 2 + spouseGap + d.spouseWidth / 2;
+                 return `translate(${offset}, 0)`;
+             })
              .on("click", (event: any, d: any) => {
                   event.stopPropagation();
                   if ((event.target as Element).classList.contains('toggle-btn')) {
@@ -249,12 +271,16 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                   const member = isSpouse ? d.data.spouse : d.data;
                   if (member) onMemberClick(member);
              });
+        
+        // Helper to get width for current card context
+        // We use a function to read from datum because 'd' in callback is the node data
+        const getWidth = (d: any) => isSpouse ? d.spouseWidth : d.mainWidth;
 
         // Background Rect
         group.append("rect")
-          .attr("x", -cardWidth / 2)
+          .attr("x", (d: any) => -getWidth(d) / 2)
           .attr("y", -cardHeight / 2)
-          .attr("width", cardWidth)
+          .attr("width", (d: any) => getWidth(d))
           .attr("height", cardHeight)
           .attr("rx", 8)
           .attr("class", isSpouse ? "spouse-bg" : "node-bg")
@@ -272,7 +298,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
         // Photo Circle
         group.append("circle")
-            .attr("cx", -cardWidth/2 + 35)
+            .attr("cx", (d: any) => -getWidth(d) / 2 + 35)
             .attr("cy", 0)
             .attr("r", 20)
             .attr("class", "photo-bg")
@@ -280,7 +306,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         
         // Initial Letter (Fallback)
         group.append("text")
-            .attr("x", -cardWidth/2 + 35)
+            .attr("x", (d: any) => -getWidth(d) / 2 + 35)
             .attr("y", 6)
             .attr("text-anchor", "middle")
             .attr("font-size", "14px")
@@ -294,20 +320,20 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         group.each(function(d: any) {
             const mem = isSpouse ? d.data.spouse : d.data;
             if (mem && mem.photoUrl) {
-                // Clip Path for Image
-                const g = d3Any.select(this);
+                const width = getWidth(d);
                 const uniqueId = `clip-${mem.id}-${isSpouse ? 's' : 'm'}`;
+                const g = d3Any.select(this);
                 
                 g.append("clipPath")
                     .attr("id", uniqueId)
                     .append("circle")
-                    .attr("cx", -cardWidth/2 + 35)
+                    .attr("cx", -width/2 + 35)
                     .attr("cy", 0)
                     .attr("r", 20);
                 
                 g.append("image")
                     .attr("xlink:href", mem.photoUrl)
-                    .attr("x", -cardWidth/2 + 15) // 35 - 20
+                    .attr("x", -width/2 + 15)
                     .attr("y", -20)
                     .attr("width", 40)
                     .attr("height", 40)
@@ -318,7 +344,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
         // Name
         group.append("text")
-          .attr("x", -cardWidth / 2 + 70)
+          .attr("x", (d: any) => -getWidth(d) / 2 + 70)
           .attr("y", -5)
           .attr("text-anchor", "start")
           .attr("font-size", "14px")
@@ -327,12 +353,12 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
           .text((d: any) => {
               const mem = isSpouse ? d.data.spouse : d.data;
               const name = formatName(mem?.firstName, mem?.lastName, language);
-              return name.length > 18 ? name.substring(0, 16) + "..." : name;
+              return name; // No truncation
           });
 
         // Dates
         group.append("text")
-          .attr("x", -cardWidth / 2 + 70)
+          .attr("x", (d: any) => -getWidth(d) / 2 + 70)
           .attr("y", 15)
           .attr("text-anchor", "start")
           .attr("font-size", "11px")
@@ -356,10 +382,16 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         if (d.data.spouse) {
             const el = d3Any.select(this);
             // Connection Line
+            // Line goes from center of main node to center of spouse node?
+            // Actually, we want a small bridge between the two cards.
+            // Main card right edge: d.mainWidth/2
+            // Spouse card left edge: d.mainWidth/2 + spouseGap
+            // We draw a line in the gap.
+            
             el.append("line")
-                .attr("x1", cardWidth/2)
+                .attr("x1", d.mainWidth / 2)
                 .attr("y1", 0)
-                .attr("x2", cardWidth/2 + spouseGap)
+                .attr("x2", d.mainWidth / 2 + spouseGap)
                 .attr("y2", 0)
                 .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
                 .attr("stroke-width", 2);
