@@ -30,6 +30,22 @@ export const login = async (password: string, username: string = 'admin'): Promi
     }
 };
 
+export const runMigrations = async (): Promise<void> => {
+    try {
+        console.log("Checking for database migrations...");
+        const response = await fetch('/api/setup');
+        const result = await response.json();
+        if (result.applied && result.applied.length > 0) {
+            console.log("Migrations applied:", result.applied);
+        } else {
+            console.log("Database schema is up to date.");
+        }
+    } catch (e) {
+        console.error("Migration check failed:", e);
+        // We don't throw here to avoid blocking login if the migration endpoint itself fails temporarily
+    }
+};
+
 export const verifyToken = async (token: string): Promise<boolean> => {
     // This function checks if the existing token is still valid by trying a lightweight fetch or explicit endpoint
     // For now, we can try to fetch members with it (if we restricted GET) or assume valid until 401.

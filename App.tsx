@@ -80,6 +80,8 @@ const App: React.FC = () => {
 
   const verifyStoredToken = async (token: string) => {
       await familyService.verifyToken(token);
+      // Auto-run migrations on re-auth from token as well
+      familyService.runMigrations(); 
       setUserRole(Role.ADMIN);
   };
 
@@ -116,6 +118,8 @@ const App: React.FC = () => {
           const success = await familyService.login(password, user);
           
           if (success) {
+              // Trigger migrations automatically on login
+              await familyService.runMigrations();
               setUserRole(Role.ADMIN);
           } else {
               setLoginError(t('login.error'));

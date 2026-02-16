@@ -1,69 +1,70 @@
 import pool from './_lib/db.js';
+import { MIGRATIONS } from './_lib/migrationsRegistry.js';
 
 export const config = {
   runtime: 'nodejs',
 };
 
 export default async function handler(req: any, res: any) {
+  const client = await pool.connect();
+
   try {
-    const schemaSql = `
-      CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
-      CREATE TABLE IF NOT EXISTS family_members (
+    // 1. Create the migrations tracking table if it doesn't exist
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS _migrations (
         id TEXT PRIMARY KEY,
-        first_name TEXT NOT NULL,
-        last_name TEXT NOT NULL,
-        gender TEXT NOT NULL,
-        birth_date DATE,
-        death_date DATE,
-        is_alive BOOLEAN DEFAULT true,
-        photo_url TEXT,
-        father_id TEXT,
-        mother_id TEXT,
-        spouse_ids TEXT[], 
-        children_ids TEXT[], 
-        occupation TEXT,
-        place_of_birth TEXT,
-        biography TEXT,
-        notes TEXT,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        applied_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+    `);
 
-      CREATE TABLE IF NOT EXISTS audit_logs (
-        id SERIAL PRIMARY KEY,
-        action TEXT NOT NULL,
-        details TEXT,
-        actor TEXT DEFAULT 'Admin',
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
+    // 2. Get list of already applied migrations
+    const { rows: appliedRows } = await client.query('SELECT id FROM _migrations');
+    const appliedIds = new Set(appliedRows.map((row: any) => row.id));
 
-      CREATE TABLE IF NOT EXISTS auth_users (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        username TEXT UNIQUE NOT NULL,
-        password_hash TEXT NOT NULL,
-        role TEXT DEFAULT 'ADMIN',
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
+    const appliedResults = [];
 
-      CREATE TABLE IF NOT EXISTS auth_sessions (
-        token TEXT PRIMARY KEY,
-        user_id UUID REFERENCES auth_users(id) ON DELETE CASCADE,
-        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
+    // 3. Iterate through registry and apply missing ones
+    for (const migration of MIGRATIONS) {
+      if (!appliedIds.has(migration.id)) {
+        console.log(`Applying migration: ${migration.id}`);
+        
+        try {
+          // Start transaction for this specific migration
+          await client.query('BEGIN');
+          
+          // Run the migration SQL
+          await client.query(migration.sql);
+          
+          // Record it as applied
+          await client.query('INSERT INTO _migrations (id) VALUES ($1)', [migration.id]);
+          
+          await client.query('COMMIT');
+          
+          appliedResults.push(migration.id);
+          console.log(`Success: ${migration.id}`);
+        } catch (err: any) {
+          await client.query('ROLLBACK');
+          console.error(`Failed migration ${migration.id}:`, err);
+          throw new Error(`Migration ${migration.id} failed: ${err.message}`);
+        }
+      }
+    }
 
-    await pool.query(schemaSql);
-    
     return res.status(200).json({ 
       success: true, 
-      message: "Database initialized successfully. Tables created." 
+      message: appliedResults.length > 0 
+        ? `Applied ${appliedResults.length} new migrations: ${appliedResults.join(', ')}` 
+        : "Database is up to date.",
+      applied: appliedResults
     });
+
   } catch (error: any) {
-    console.error('Setup error:', error);
+    console.error('Migration Runner Error:', error);
     return res.status(500).json({ 
-      error: 'Failed to setup database', 
+      error: 'Migration failed', 
       details: error.message 
     });
+  } finally {
+    client.release();
   }
 }
