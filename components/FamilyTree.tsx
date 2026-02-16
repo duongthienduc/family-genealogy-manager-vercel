@@ -391,16 +391,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
             }
         });
 
-        // Deceased Indicator (Grayscale filter + stroke)
-        group.each(function(d: any) {
-             const mem = isSpouse ? d.data.spouse : d.data;
-             if (!mem?.isAlive) {
-                 // Add a small cross icon or visually dampen the avatar
-                 d3Any.select(this).select("circle").attr("filter", "grayscale(100%)");
-                 d3Any.select(this).select("image").attr("filter", "grayscale(100%)");
-             }
-        });
-
         // Name
         group.append("text")
           .attr("x", 0)
