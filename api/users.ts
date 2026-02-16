@@ -87,18 +87,36 @@ export default async function handler(req: any, res: any) {
 
   // PUT: Update User (Password Reset) - Admin or Self
   if (req.method === 'PUT') {
-      const { id, password } = req.body;
+      const { id, password, currentPassword } = req.body;
 
       if (!id || !password) {
           return res.status(400).json({ error: 'Missing ID or Password' });
       }
 
-      // Check permissions: Admin can update anyone, User can only update themselves
-      if (currentUser.role !== 'ADMIN' && currentUser.id !== id) {
+      // Permissions check
+      const isSelfUpdate = currentUser.id === id;
+      const isAdmin = currentUser.role === 'ADMIN';
+
+      if (!isAdmin && !isSelfUpdate) {
           return res.status(403).json({ error: 'Forbidden: You can only change your own password' });
       }
 
       try {
+          // If user is updating their own password, verify current password
+          if (isSelfUpdate) {
+              if (!currentPassword) {
+                  return res.status(400).json({ error: 'Current password is required' });
+              }
+
+              const { rows } = await pool.query('SELECT password_hash FROM auth_users WHERE id = $1', [id]);
+              if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
+
+              const isValid = await bcrypt.compare(currentPassword, rows[0].password_hash);
+              if (!isValid) {
+                  return res.status(401).json({ error: 'Incorrect current password' });
+              }
+          }
+
           const salt = await bcrypt.genSalt(10);
           const hash = await bcrypt.hash(password, salt);
 

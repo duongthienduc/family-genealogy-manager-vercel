@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Loader2, User, Upload, X, AlertCircle, CheckCircle2 } from 'lucide-react';
-import Button from '../Button';
-import ImageCropper from '../ImageCropper';
+import Button from '../ui/Button';
+import ImageCropper from '../ui/ImageCropper';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { getThumbnailUrl } from '../../utils/imageUtils';
 import { Gender } from '../../types';

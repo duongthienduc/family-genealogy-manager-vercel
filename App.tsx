@@ -1,80 +1,79 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FamilyMember, Role, TreeStats } from './types';
-import * as familyService from './services/familyService';
-import FamilyTree from './components/FamilyTree';
-import MemberTable from './components/MemberTable';
-import Dashboard from './components/Dashboard';
-import Modal from './components/Modal';
-import MemberForm from './components/MemberForm';
-import MemberDetail from './components/MemberDetail';
-import UserManagement from './components/admin/UserManagement';
-import ChangePasswordModal from './components/ChangePasswordModal';
-import AccountModal from './components/AccountModal';
-import Button from './components/Button';
-import Input from './components/Input';
-import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, Users as UsersIcon, Key, LogOut, User } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
-import { Toast, ToastMessage, ToastType } from './components/Toast';
-import { formatName, normalizeSearchText } from './utils/textUtils';
+import * as familyService from './services/familyService';
+import { FamilyMember, TreeStats, Role, User as UserType } from './types';
+import { INITIAL_MEMBERS } from './constants';
+import FamilyTree from './components/visualization/FamilyTree';
+import MemberTable from './components/members/MemberTable';
+import Dashboard from './components/dashboard/Dashboard';
+import UserManagement from './components/admin/UserManagement';
+import MemberDetail from './components/members/MemberDetail';
+import MemberForm from './components/members/MemberForm';
+import AccountModal from './components/auth/AccountModal';
+import ChangePasswordModal from './components/auth/ChangePasswordModal';
+import Modal from './components/ui/Modal';
+import Button from './components/ui/Button';
+import Input from './components/ui/Input';
+import { Toast, ToastMessage } from './components/ui/Toast';
+import { 
+  User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
+  LayoutDashboard, List, Network, Menu, Shield, Globe
+} from 'lucide-react';
 
 const App: React.FC = () => {
-  const [members, setMembers] = useState<FamilyMember[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<'tree' | 'table' | 'dashboard'>('tree');
-  const [userRole, setUserRole] = useState<Role | null>(null);
-  const [currentUsername, setCurrentUsername] = useState<string>('');
-  const [currentUserId, setCurrentUserId] = useState<string>('');
+  const { t, language, setLanguage } = useLanguage();
   
-  // Login State
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
-  const [loginError, setLoginError] = useState('');
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-
-  // Theme State
+  // Auth State
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [token, setToken] = useState('');
+  const [currentUser, setCurrentUser] = useState<{username: string, role: Role, id: string} | null>(null);
+  
+  // Data State
+  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [stats, setStats] = useState<TreeStats>({
+    totalMembers: 0, livingMembers: 0, deceasedMembers: 0, generations: 0, averageLifespan: 0
+  });
+  
+  // UI State
+  const [view, setView] = useState<'tree' | 'table' | 'stats' | 'users'>('tree');
+  const [searchTerm, setSearchTerm] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
-
-  // Modal states
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
-  const [isUserMgmtOpen, setIsUserMgmtOpen] = useState(false);
-  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
-  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   
-  // Menu State
+  // User Menu State
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  
-  // Action Loading States
-  const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Login Form State
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [isLoginLoading, setIsLoginLoading] = useState(false);
+
+  // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const { t, language, setLanguage } = useLanguage();
-
-  // Derived Permissions
-  const canEdit = userRole === Role.ADMIN || userRole === Role.EDITOR;
-  const isAdmin = userRole === Role.ADMIN;
-
-  // Load Theme
+  // Initialize Dark Mode
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       setIsDarkMode(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setIsDarkMode(false);
-      document.documentElement.classList.remove('dark');
     }
   }, []);
 
-  // Close User Menu on click outside
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
+
+  // Handle Click Outside User Menu
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
@@ -85,60 +84,26 @@ const App: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const toggleTheme = () => {
-    setIsDarkMode(prev => {
-      const newMode = !prev;
-      if (newMode) {
-        document.documentElement.classList.add('dark');
-        localStorage.setItem('theme', 'dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-        localStorage.setItem('theme', 'light');
-      }
-      return newMode;
-    });
-  };
-
+  // Fetch Data
   const loadData = async () => {
-    setLoading(true);
     const data = await familyService.getMembers();
-    setMembers(data);
-    setLoading(false);
-  };
-
-  const verifyStoredToken = async (token: string, storedRole: Role, storedUsername: string, storedUserId: string) => {
-      await familyService.verifyToken(token);
-      // Auto-run migrations on re-auth from token as well
-      familyService.runMigrations(); 
-      setUserRole(storedRole);
-      setCurrentUsername(storedUsername);
-      setCurrentUserId(storedUserId);
-  };
-
-  useEffect(() => {
-    // Check both localStorage (remember me) and sessionStorage (active session)
-    const storedToken = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
-    // Ensure we parse the stored role correctly, defaulting to READ_ONLY if invalid/missing
-    let storedRole = (localStorage.getItem('auth_role') || sessionStorage.getItem('auth_role')) as Role;
-    // Map legacy 'USER' to 'READ_ONLY' if stored
-    if ((storedRole as any) === 'USER') storedRole = Role.READ_ONLY;
-
-    const storedUser = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '';
-    const storedUserId = localStorage.getItem('auth_user_id') || sessionStorage.getItem('auth_user_id') || '';
-
-    if (storedToken) {
-        verifyStoredToken(storedToken, storedRole || Role.READ_ONLY, storedUser, storedUserId);
+    if (data.length > 0) {
+        setMembers(data);
+        setStats(familyService.calculateStats(data));
+    } else {
+        // Fallback for demo if DB empty/fails
+        setMembers(INITIAL_MEMBERS);
+        setStats(familyService.calculateStats(INITIAL_MEMBERS));
     }
-  }, []);
+  };
 
   useEffect(() => {
-    if (userRole) {
+    if (isAuthenticated) {
         loadData();
     }
-  }, [userRole]);
+  }, [isAuthenticated]);
 
-  // Toast Helpers
-  const addToast = (message: string, type: ToastType) => {
+  const addToast = (message: string, type: 'success' | 'error' | 'info') => {
     const id = crypto.randomUUID();
     setToasts(prev => [...prev, { id, message, type }]);
   };
@@ -147,432 +112,436 @@ const App: React.FC = () => {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setIsLoggingIn(true);
-      setLoginError('');
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoginLoading(true);
+    setLoginError('');
+    
+    try {
+        // Guest login check
+        if (!loginUsername && !loginPassword) { 
+             // Allow viewing as guest if needed, or enforce strict login
+             // For now, enforce login
+        }
 
-      try {
-          const result = await familyService.login(password, username);
-          
-          if (result) {
-              const { token, role, username: resUsername, userId } = result;
-              
-              // Save token based on 'Remember Me' preference
-              const storage = rememberMe ? localStorage : sessionStorage;
-              storage.setItem('auth_token', token);
-              storage.setItem('auth_role', role);
-              storage.setItem('auth_user', resUsername);
-              storage.setItem('auth_user_id', userId);
-
-              // Trigger migrations automatically on login
-              await familyService.runMigrations();
-              setUserRole(role);
-              setCurrentUsername(resUsername);
-              setCurrentUserId(userId);
-          } else {
-              setLoginError(t('login.error'));
-          }
-      } catch (err) {
-          setLoginError('Server error occurred');
-      } finally {
-          setIsLoggingIn(false);
-      }
+        const result = await familyService.login(loginPassword, loginUsername);
+        
+        if (result) {
+            setToken(result.token);
+            setCurrentUser({ username: result.username, role: result.role, id: result.userId });
+            setIsAuthenticated(true);
+            addToast(`Welcome back, ${result.username}!`, 'success');
+        } else {
+            setLoginError(t('login.error'));
+        }
+    } catch (err) {
+        setLoginError(t('login.error'));
+    } finally {
+        setIsLoginLoading(false);
+    }
   };
 
   const handleLogout = () => {
-    setUserRole(null);
-    setCurrentUsername('');
-    setCurrentUserId('');
-    setIsLoginModalOpen(false);
-    setUsername('');
-    setPassword('');
-    setRememberMe(false);
-    familyService.setAdminToken('');
+    setIsAuthenticated(false);
+    setToken('');
+    setCurrentUser(null);
     setMembers([]);
-    // Clear both storages
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('auth_role');
-    localStorage.removeItem('auth_user');
-    localStorage.removeItem('auth_user_id');
-    sessionStorage.removeItem('auth_token');
-    sessionStorage.removeItem('auth_role');
-    sessionStorage.removeItem('auth_user');
-    sessionStorage.removeItem('auth_user_id');
+    setView('tree');
   };
 
-  const handleSaveMember = async (data: FamilyMember) => {
-    setIsSaving(true);
-    try {
-        await familyService.saveMember(data);
-        await loadData();
-        setIsAdding(false);
-        setIsEditing(false);
-        if (selectedMember && selectedMember.id === data.id) {
-            setSelectedMember(data); 
-        }
-        addToast(t('toast.saveSuccess'), 'success');
-    } catch (e) {
-        addToast(t('toast.saveError'), 'error');
-    } finally {
-        setIsSaving(false);
-    }
+  const handleSaveMember = async (member: FamilyMember) => {
+      try {
+          await familyService.saveMember(member);
+          await loadData();
+          setIsAdding(false);
+          setIsEditing(false);
+          setSelectedMember(null);
+          addToast(t('toast.saveSuccess'), 'success');
+      } catch (e) {
+          console.error(e);
+          addToast(t('toast.saveError'), 'error');
+      }
   };
 
   const handleDeleteMember = async (id: string) => {
-    setIsDeleting(true);
-    try {
-        await familyService.deleteMember(id);
-        await loadData();
-        setSelectedMember(null);
-        setIsEditing(false);
-        addToast(t('toast.deleteSuccess'), 'success');
-    } catch (e) {
-        addToast(t('toast.deleteError'), 'error');
-    } finally {
-        setIsDeleting(false);
-    }
+      try {
+          await familyService.deleteMember(id);
+          await loadData();
+          setIsEditing(false);
+          setSelectedMember(null);
+          addToast(t('toast.deleteSuccess'), 'success');
+      } catch (e) {
+          console.error(e);
+          addToast(t('toast.deleteError'), 'error');
+      }
   };
 
-  const handleExport = async () => {
-      await familyService.exportData();
-  }
+  const isAdmin = currentUser?.role === Role.ADMIN || currentUser?.role === Role.EDITOR;
+  const isSuperAdmin = currentUser?.role === Role.ADMIN;
 
-  // Filter for search suggestion dropdown
-  const filteredMembers = members.filter(m => {
-    const fullName = formatName(m.firstName, m.lastName, language);
-    return normalizeSearchText(fullName).includes(normalizeSearchText(searchTerm));
-  });
-
-  const stats: TreeStats = familyService.calculateStats(members);
-
-  if (!userRole) {
+  if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-4">
-        <div className="absolute top-4 right-4 flex gap-2">
-           <button onClick={() => setLanguage('vi')} className={`px-2 py-1 rounded text-sm font-medium ${language === 'vi' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>VI</button>
-           <button onClick={() => setLanguage('en')} className={`px-2 py-1 rounded text-sm font-medium ${language === 'en' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>EN</button>
-           <button onClick={toggleTheme} className="p-1.5 rounded bg-slate-700 text-slate-300 hover:text-white">
-             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-           </button>
-        </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 max-w-md w-full text-center border dark:border-slate-800">
-          <div className="w-16 h-16 bg-blue-600 rounded-xl mx-auto flex items-center justify-center mb-6 shadow-lg shadow-blue-500/30">
-             <Network className="text-white" size={32} />
-          </div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">{t('app.title')}</h1>
-          <p className="text-slate-500 dark:text-slate-400 mb-8">{t('app.subtitle')}</p>
-          
-          {!isLoginModalOpen ? (
-            <div className="space-y-3">
-                <Button className="w-full justify-center" size="lg" onClick={() => setIsLoginModalOpen(true)}>
-                <Lock className="mr-2" size={18} /> {t('login.admin')}
-                </Button>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center p-4 transition-colors">
+        <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-100 dark:border-slate-700 animate-in fade-in zoom-in-95 duration-300">
+          <div className="text-center mb-8">
+            <div className="w-16 h-16 bg-blue-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-blue-600/20 mb-4">
+              <Network className="text-white" size={32} />
             </div>
-          ) : (
-             <form onSubmit={handleLoginSubmit} className="space-y-4">
-                <div className="space-y-3 text-left">
-                     <Input 
-                        type="text" 
-                        label={t('login.username')}
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="e.g. admin"
-                        autoFocus
-                        disabled={isLoggingIn}
-                     />
-                     <Input 
-                        type="password" 
-                        label={t('login.password')} 
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        error={loginError}
-                        disabled={isLoggingIn}
-                     />
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-white">{t('app.title')}</h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-2">{t('app.subtitle')}</p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <Input 
+                label={t('login.username')}
+                value={loginUsername} 
+                onChange={e => setLoginUsername(e.target.value)}
+                placeholder="admin"
+                disabled={isLoginLoading}
+            />
+            <Input 
+                type="password"
+                label={t('login.password')}
+                value={loginPassword} 
+                onChange={e => setLoginPassword(e.target.value)}
+                placeholder="••••••"
+                disabled={isLoginLoading}
+            />
+            
+            {loginError && (
+                <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center gap-2">
+                    <Shield size={16} /> {loginError}
                 </div>
-                <div className="flex items-center">
-                    <input
-                        id="remember-me"
-                        type="checkbox"
-                        checked={rememberMe}
-                        onChange={(e) => setRememberMe(e.target.checked)}
-                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded"
-                        disabled={isLoggingIn}
-                    />
-                    <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-700 dark:text-slate-300">
-                        {t('login.rememberMe')}
-                    </label>
-                </div>
-                <div className="space-y-2">
-                    <Button type="submit" className="w-full justify-center" size="lg" isLoading={isLoggingIn}>
-                        {t('login.enter')}
-                    </Button>
-                     <Button type="button" variant="ghost" className="w-full justify-center" size="sm" onClick={() => { setIsLoginModalOpen(false); setLoginError(''); }}>
-                        {t('login.back')}
-                    </Button>
-                </div>
-             </form>
-          )}
+            )}
+
+            <Button type="submit" className="w-full" size="lg" isLoading={isLoginLoading}>
+                {t('login.enter')}
+            </Button>
+            
+            <div className="text-center">
+                 <p className="text-xs text-slate-400 mt-4">{t('login.demo')}</p>
+                 <div className="flex justify-center gap-4 mt-4">
+                    <button type="button" onClick={() => setLanguage('vi')} className={`text-sm font-medium ${language === 'vi' ? 'text-blue-600' : 'text-slate-400'}`}>Tiếng Việt</button>
+                    <span className="text-slate-300">|</span>
+                    <button type="button" onClick={() => setLanguage('en')} className={`text-sm font-medium ${language === 'en' ? 'text-blue-600' : 'text-slate-400'}`}>English</button>
+                 </div>
+            </div>
+          </form>
+        </div>
+        
+        {/* Toast Container */}
+        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+          {toasts.map(toast => (
+            <Toast key={toast.id} toast={toast} onClose={removeToast} />
+          ))}
         </div>
       </div>
     );
   }
 
-  const ViewIcon = ({ active, children, onClick, title }: any) => (
-      <button 
-          onClick={onClick}
-          title={title}
-          className={`p-2 rounded-md transition-all ${active ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-500' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-600/50'}`}
-      >
-          {children}
-      </button>
-  );
-
   return (
-    <div className="h-screen w-full flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 overflow-hidden">
-      {/* Toast Container */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
-        {toasts.map(toast => (
-          <Toast key={toast.id} toast={toast} onClose={removeToast} />
-        ))}
-      </div>
-
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white flex flex-col transition-colors h-screen">
       {/* Header */}
-      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 shadow-sm transition-colors duration-200 h-16 shrink-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-                <Network className="text-white" size={18} />
+      <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 h-16 shrink-0 z-30 relative">
+        <div className="h-full px-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 md:gap-8">
+                <div className="flex items-center gap-2 font-bold text-xl text-blue-600 dark:text-blue-400 shrink-0">
+                    <Network />
+                    <span className="hidden md:inline">{t('app.title')}</span>
+                </div>
+
+                {/* Desktop Nav */}
+                <nav className="hidden md:flex items-center gap-1">
+                    <Button 
+                        variant={view === 'tree' ? 'primary' : 'ghost'} 
+                        size="sm" 
+                        onClick={() => setView('tree')}
+                        className={view === 'tree' ? '' : 'text-slate-600 dark:text-slate-400'}
+                    >
+                        <Network size={16} className="mr-2" /> {t('nav.tree')}
+                    </Button>
+                    <Button 
+                        variant={view === 'table' ? 'primary' : 'ghost'} 
+                        size="sm" 
+                        onClick={() => setView('table')}
+                        className={view === 'table' ? '' : 'text-slate-600 dark:text-slate-400'}
+                    >
+                        <List size={16} className="mr-2" /> {t('nav.table')}
+                    </Button>
+                    <Button 
+                        variant={view === 'stats' ? 'primary' : 'ghost'} 
+                        size="sm" 
+                        onClick={() => setView('stats')}
+                        className={view === 'stats' ? '' : 'text-slate-600 dark:text-slate-400'}
+                    >
+                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
+                    </Button>
+                    {isSuperAdmin && (
+                        <Button 
+                            variant={view === 'users' ? 'primary' : 'ghost'} 
+                            size="sm" 
+                            onClick={() => setView('users')}
+                            className={view === 'users' ? '' : 'text-slate-600 dark:text-slate-400'}
+                        >
+                            <Users size={16} className="mr-2" /> {t('admin.users')}
+                        </Button>
+                    )}
+                </nav>
             </div>
-            <span className="font-bold text-xl tracking-tight text-slate-900 dark:text-white hidden sm:block">{t('app.title')}</span>
-          </div>
-          
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-700 p-1 rounded-lg">
-             <ViewIcon 
-                active={view === 'tree'} 
-                onClick={() => setView('tree')}
-                title={t('nav.tree')}
-             >
-                 <Network size={18} />
-             </ViewIcon>
-             <ViewIcon 
-                active={view === 'table'} 
-                onClick={() => setView('table')}
-                title={t('nav.table')}
-             >
-                 <Table size={18} />
-             </ViewIcon>
-             <ViewIcon 
-                active={view === 'dashboard'} 
-                onClick={() => setView('dashboard')}
-                title={t('nav.stats')}
-             >
-                 <BarChart3 size={18} />
-             </ViewIcon>
-          </div>
 
-          <div className="flex items-center gap-4">
-             <div className="hidden md:flex items-center bg-slate-100 dark:bg-slate-700 rounded-lg p-1">
-                 <button onClick={() => setLanguage('vi')} className={`px-2 py-0.5 rounded text-xs font-bold ${language === 'vi' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-400 dark:text-slate-500'}`}>VI</button>
-                 <button onClick={() => setLanguage('en')} className={`px-2 py-0.5 rounded text-xs font-bold ${language === 'en' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-400 dark:text-slate-500'}`}>EN</button>
-             </div>
-             
-             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors hidden sm:block">
-                {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
-             </button>
+            <div className="flex items-center gap-2 flex-1 justify-end">
+                {/* Search Bar */}
+                <div className="relative max-w-xs w-full hidden sm:block">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                    <input 
+                        type="text" 
+                        placeholder={t('search.placeholder')}
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-700/50 border-none rounded-full text-sm focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 dark:text-slate-200 transition-colors"
+                    />
+                </div>
 
-             <div className="relative hidden lg:block">
-                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                 <input 
-                    type="text" 
-                    placeholder={t('search.placeholder')} 
-                    className="pl-9 pr-4 py-1.5 text-sm bg-slate-100 dark:bg-slate-700 border-transparent focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-blue-500 rounded-full w-48 transition-all dark:text-white dark:placeholder-slate-500"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                 />
-                 {searchTerm && filteredMembers.length > 0 && (
-                    <div className="absolute top-full mt-2 w-full bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-100 dark:border-slate-700 py-2 max-h-60 overflow-y-auto z-20">
-                        {filteredMembers.map(m => (
-                            <div key={m.id} className="px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer text-sm dark:text-slate-200" onClick={() => { setSelectedMember(m); setSearchTerm(''); }}>
-                                {formatName(m.firstName, m.lastName, language)}
-                            </div>
-                        ))}
-                    </div>
-                 )}
-             </div>
+                {/* Add Button */}
+                {isAdmin && (
+                    <Button size="sm" onClick={() => setIsAdding(true)} className="hidden sm:flex">
+                        <Plus size={16} className="mr-1" /> <span className="hidden lg:inline">{t('btn.addMember')}</span>
+                    </Button>
+                )}
 
-             {/* Admin: User Management */}
-             {isAdmin && (
-                 <Button size="sm" variant="secondary" onClick={() => setIsUserMgmtOpen(true)} className="hidden sm:flex" title={t('admin.users')}>
-                     <UsersIcon size={16} />
-                 </Button>
-             )}
-
-             {/* Add Member: Admin or Editor */}
-             {canEdit && (
-                <Button size="sm" onClick={() => setIsAdding(true)}>
-                    <Plus size={16} className="mr-1" /> <span className="hidden sm:inline">{t('btn.addMember')}</span>
+                 {/* Export Button */}
+                 <Button variant="ghost" size="sm" onClick={familyService.exportData} title={t('btn.export')} className="hidden sm:flex">
+                    <Download size={18} />
                 </Button>
-             )}
-             
-             <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
-             
-             {/* User Menu */}
-             <div className="relative" ref={userMenuRef}>
+
+                 {/* Theme Toggle */}
                  <button 
-                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                    className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
-                    title={t('menu.account')}
+                    onClick={() => setIsDarkMode(!isDarkMode)}
+                    className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                  >
-                     <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800">
-                         {currentUsername[0]?.toUpperCase()}
-                     </div>
+                    {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+                 </button>
+                 
+                 {/* Language Toggle */}
+                 <button 
+                    onClick={() => setLanguage(language === 'vi' ? 'en' : 'vi')}
+                    className="p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                    title={language === 'vi' ? "Switch to English" : "Chuyển sang Tiếng Việt"}
+                 >
+                    <Globe size={20} />
                  </button>
 
-                 {isUserMenuOpen && (
-                     <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
-                         <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700 mb-1">
-                             <p className="text-xs text-slate-500 dark:text-slate-400">{t('menu.signedInAs')}</p>
-                             <p className="font-semibold text-slate-800 dark:text-white truncate" title={currentUsername}>{currentUsername}</p>
+                 <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
+                 
+                 {/* User Menu */}
+                 <div className="relative" ref={userMenuRef}>
+                     <button 
+                        onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                        className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
+                        title={t('menu.account')}
+                     >
+                         <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-sm">
+                             <User size={20} />
                          </div>
-                         
-                         <button 
-                            onClick={() => { setIsUserMenuOpen(false); setIsAccountModalOpen(true); }}
-                            className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 transition-colors"
-                         >
-                             <User size={16} className="text-slate-400" /> {t('menu.viewAccount')}
-                         </button>
-                         
-                         <button 
-                            onClick={() => { setIsUserMenuOpen(false); setIsChangePasswordOpen(true); }}
-                            className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 transition-colors"
-                         >
-                             <Key size={16} className="text-slate-400" /> {t('btn.changePassword')}
-                         </button>
+                     </button>
 
-                         <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
+                     {isUserMenuOpen && (
+                         <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
+                             <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700 mb-1">
+                                 <p className="text-xs text-slate-500 dark:text-slate-400">{t('menu.signedInAs')}</p>
+                                 <p className="font-semibold text-slate-800 dark:text-white truncate" title={currentUser?.username}>{currentUser?.username}</p>
+                             </div>
+                             
+                             <button 
+                                onClick={() => { setIsUserMenuOpen(false); setIsAccountModalOpen(true); }}
+                                className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 transition-colors"
+                             >
+                                 <User size={16} className="text-slate-400" /> {t('menu.viewAccount')}
+                             </button>
+                             
+                             <button 
+                                onClick={() => { setIsUserMenuOpen(false); setIsChangePasswordOpen(true); }}
+                                className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 transition-colors"
+                             >
+                                 <Key size={16} className="text-slate-400" /> {t('btn.changePassword')}
+                             </button>
 
-                         <button 
-                            onClick={() => { setIsUserMenuOpen(false); handleLogout(); }}
-                            className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 transition-colors"
-                         >
-                             <LogOut size={16} /> {t('btn.logout')}
-                         </button>
-                     </div>
-                 )}
-             </div>
-          </div>
+                             <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
+
+                             <button 
+                                onClick={() => { setIsUserMenuOpen(false); handleLogout(); }}
+                                className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 transition-colors"
+                             >
+                                 <LogOut size={16} /> {t('btn.logout')}
+                             </button>
+                         </div>
+                     )}
+                 </div>
+                 
+                 {/* Mobile Menu Toggle */}
+                 <button className="md:hidden p-2 text-slate-500" onClick={() => setSidebarOpen(!sidebarOpen)}>
+                    <Menu />
+                 </button>
+            </div>
         </div>
       </header>
+      
+      {/* Mobile Nav Drawer */}
+      {sidebarOpen && (
+          <div className="md:hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm" onClick={() => setSidebarOpen(false)}>
+              <div className="w-64 h-full bg-white dark:bg-slate-900 p-4 shadow-xl animate-in slide-in-from-left duration-200" onClick={e => e.stopPropagation()}>
+                  <div className="flex flex-col gap-2 mt-4">
+                    <Button 
+                        variant={view === 'tree' ? 'primary' : 'ghost'} 
+                        className="justify-start"
+                        onClick={() => { setView('tree'); setSidebarOpen(false); }}
+                    >
+                        <Network size={16} className="mr-2" /> {t('nav.tree')}
+                    </Button>
+                    <Button 
+                        variant={view === 'table' ? 'primary' : 'ghost'} 
+                        className="justify-start"
+                        onClick={() => { setView('table'); setSidebarOpen(false); }}
+                    >
+                        <List size={16} className="mr-2" /> {t('nav.table')}
+                    </Button>
+                    <Button 
+                        variant={view === 'stats' ? 'primary' : 'ghost'} 
+                        className="justify-start"
+                        onClick={() => { setView('stats'); setSidebarOpen(false); }}
+                    >
+                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
+                    </Button>
+                    {isSuperAdmin && (
+                         <Button 
+                            variant={view === 'users' ? 'primary' : 'ghost'} 
+                            className="justify-start"
+                            onClick={() => { setView('users'); setSidebarOpen(false); }}
+                        >
+                            <Users size={16} className="mr-2" /> {t('admin.users')}
+                        </Button>
+                    )}
+                    <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
+                    {isAdmin && (
+                        <Button className="justify-start" onClick={() => { setIsAdding(true); setSidebarOpen(false); }}>
+                            <Plus size={16} className="mr-2" /> {t('btn.addMember')}
+                        </Button>
+                    )}
+                  </div>
+              </div>
+          </div>
+      )}
 
       {/* Main Content */}
-      <main className="flex-grow overflow-hidden relative flex flex-col h-[calc(100vh-4rem)]">
-        {loading ? (
-           <div className="flex items-center justify-center h-full">
-              <Loader2 className="animate-spin text-blue-600" size={32} />
+      <main className="flex-1 overflow-hidden relative">
+        <div className="h-full overflow-y-auto p-4 md:p-6 scroll-smooth">
+           <div className="max-w-7xl mx-auto h-full">
+               {view === 'tree' && (
+                   <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                       <FamilyTree 
+                          members={members} 
+                          onMemberClick={(m) => setSelectedMember(m)}
+                          searchTerm={searchTerm}
+                          isDarkMode={isDarkMode}
+                       />
+                   </div>
+               )}
+               
+               {view === 'table' && (
+                   <MemberTable 
+                      members={members} 
+                      onMemberClick={(m) => setSelectedMember(m)}
+                      onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
+                      onDelete={handleDeleteMember}
+                      isAdmin={isAdmin}
+                      searchTerm={searchTerm}
+                   />
+               )}
+               
+               {view === 'stats' && (
+                   <Dashboard 
+                      stats={stats} 
+                      members={members} 
+                      isDarkMode={isDarkMode}
+                      isAdmin={isAdmin}
+                   />
+               )}
+
+               {view === 'users' && isSuperAdmin && currentUser && (
+                   <UserManagement currentUser={currentUser.username} />
+               )}
            </div>
-        ) : view === 'tree' ? (
-           <div className="flex-1 p-4 h-full">
-              <div className="h-full w-full bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative">
-                 <div className="absolute top-4 left-4 z-10 flex gap-2">
-                    <Button variant="secondary" size="sm" onClick={handleExport}>
-                        <Download size={14} className="mr-2" /> {t('btn.export')}
-                    </Button>
-                 </div>
-                 <FamilyTree members={members} onMemberClick={setSelectedMember} searchTerm={searchTerm} isDarkMode={isDarkMode} />
-              </div>
-           </div>
-        ) : view === 'table' ? (
-            <div className="flex-1 p-4 h-full overflow-y-auto">
-                <div className="max-w-7xl mx-auto">
-                     <MemberTable 
-                        members={members} 
-                        onMemberClick={setSelectedMember}
-                        onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
-                        onDelete={handleDeleteMember}
-                        isAdmin={canEdit} // Pass canEdit instead of isAdmin to allow Editors
-                        searchTerm={searchTerm}
-                     />
-                </div>
-            </div>
-        ) : (
-            <div className="max-w-7xl mx-auto px-4 py-8 overflow-y-auto h-full w-full">
-                <Dashboard 
-                    stats={stats} 
-                    members={members} 
-                    isDarkMode={isDarkMode}
-                    isAdmin={isAdmin} // Dashboard audit log is strictly Admin only
-                />
-            </div>
-        )}
+        </div>
       </main>
 
-      {/* Detail Modal */}
-      <Modal 
-        isOpen={!!selectedMember && !isEditing} 
-        onClose={() => setSelectedMember(null)} 
-        title={selectedMember ? formatName(selectedMember.firstName, selectedMember.lastName, language) : ""}
-        size="lg"
-      >
-        {selectedMember && (
-            <MemberDetail 
-                member={selectedMember} 
-                allMembers={members}
-                onClose={() => setSelectedMember(null)}
-                onEdit={() => setIsEditing(true)}
-                isAdmin={canEdit} // Allow Editors to see Edit button
-            />
-        )}
-      </Modal>
+      {/* Member Detail Sidebar */}
+      {selectedMember && !isEditing && (
+        <div className="fixed inset-y-0 right-0 w-full md:w-[480px] bg-white dark:bg-slate-900 shadow-2xl transform transition-transform duration-300 z-50 overflow-y-auto border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right">
+            <div className="p-6">
+                <div className="flex justify-end mb-2">
+                    <button onClick={() => setSelectedMember(null)} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <User size={24} className="sr-only" /> 
+                        {/* Using X icon logic here via CSS or Lucide if imported, simpler to just use generic Close or button */}
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <MemberDetail 
+                    member={selectedMember} 
+                    allMembers={members} 
+                    onClose={() => setSelectedMember(null)}
+                    onEdit={(m) => setIsEditing(true)}
+                    isAdmin={isAdmin}
+                />
+            </div>
+        </div>
+      )}
 
       {/* Add/Edit Modal */}
       <Modal 
         isOpen={isAdding || isEditing} 
-        onClose={() => { if (!isSaving && !isDeleting) { setIsAdding(false); setIsEditing(false); } }} 
+        onClose={() => { setIsAdding(false); setIsEditing(false); }}
         title={isAdding ? t('form.addTitle') : t('form.editTitle')}
+        size="lg"
       >
-        <div className="relative">
-            <MemberForm 
-                initialData={isEditing && selectedMember ? selectedMember : undefined}
-                allMembers={members}
-                onSubmit={handleSaveMember}
-                onDelete={isEditing ? handleDeleteMember : undefined}
-                onCancel={() => { setIsAdding(false); setIsEditing(false); }}
-                isSaving={isSaving}
-                isDeleting={isDeleting}
+          <MemberForm 
+            initialData={isEditing && selectedMember ? selectedMember : undefined}
+            allMembers={members}
+            onSubmit={handleSaveMember}
+            onCancel={() => { setIsAdding(false); setIsEditing(false); }}
+            onDelete={isEditing ? handleDeleteMember : undefined}
+            isSaving={false} // Add loading state logic if needed
+            isDeleting={false}
+          />
+      </Modal>
+      
+      {/* Account Modals */}
+      {currentUser && (
+        <>
+            <AccountModal 
+                isOpen={isAccountModalOpen}
+                onClose={() => setIsAccountModalOpen(false)}
+                username={currentUser.username}
+                role={currentUser.role}
+                onChangePassword={() => { setIsAccountModalOpen(false); setIsChangePasswordOpen(true); }}
             />
-        </div>
-      </Modal>
+            
+            <ChangePasswordModal 
+                isOpen={isChangePasswordOpen}
+                onClose={() => setIsChangePasswordOpen(false)}
+                userId={currentUser.id}
+                username={currentUser.username}
+                isSelf={true}
+                onSuccess={() => addToast(t('toast.passwordChanged'), 'success')}
+            />
+        </>
+      )}
 
-      {/* User Management Modal */}
-      <Modal
-         isOpen={isUserMgmtOpen}
-         onClose={() => setIsUserMgmtOpen(false)}
-         title={t('admin.manageUsers')}
-         size="lg"
-      >
-         <UserManagement currentUser={currentUsername} />
-      </Modal>
-
-      {/* Account Info Modal */}
-      <AccountModal
-        isOpen={isAccountModalOpen}
-        onClose={() => setIsAccountModalOpen(false)}
-        username={currentUsername}
-        role={userRole || Role.READ_ONLY}
-        onChangePassword={() => setIsChangePasswordOpen(true)}
-      />
-
-      {/* Change Password Modal (Self) */}
-      <ChangePasswordModal
-         isOpen={isChangePasswordOpen}
-         onClose={() => setIsChangePasswordOpen(false)}
-         userId={currentUserId}
-         username={currentUsername}
-         isSelf={true}
-         onSuccess={() => addToast(t('toast.passwordChanged'), 'success')}
-      />
-
+      {/* Toast Container */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+          {toasts.map(toast => (
+            <Toast key={toast.id} toast={toast} onClose={removeToast} />
+          ))}
+      </div>
     </div>
   );
 };

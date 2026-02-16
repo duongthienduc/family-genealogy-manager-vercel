@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { User, Role } from '../../types';
 import * as familyService from '../../services/familyService';
-import Button from '../Button';
-import Input from '../Input';
+import Button from '../ui/Button';
+import Input from '../ui/Input';
 import { Trash2, Shield, User as UserIcon, Key } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import ChangePasswordModal from '../ChangePasswordModal';
+import ChangePasswordModal from '../auth/ChangePasswordModal';
 
 interface UserManagementProps {
   currentUser: string;

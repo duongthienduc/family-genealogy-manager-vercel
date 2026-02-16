@@ -91,14 +91,14 @@ export const deleteUser = async (id: string): Promise<void> => {
     }
 };
 
-export const changePassword = async (id: string, password: string): Promise<void> => {
+export const changePassword = async (id: string, password: string, currentPassword?: string): Promise<void> => {
     const response = await fetch('/api/users', {
         method: 'PUT',
         headers: { 
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${adminToken}` 
         },
-        body: JSON.stringify({ id, password })
+        body: JSON.stringify({ id, password, currentPassword })
     });
     
     if (!response.ok) {

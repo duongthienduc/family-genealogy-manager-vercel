@@ -116,12 +116,15 @@ const translations = {
     'form.deleteConfirm': 'Bạn có chắc muốn xóa thành viên này? Hành động này không thể hoàn tác.',
     'form.fileSizeError': 'Kích thước ảnh quá lớn. Vui lòng chọn ảnh dưới 5MB.',
     'form.newPassword': 'Mật khẩu mới',
+    'form.currentPassword': 'Mật khẩu hiện tại',
+    'form.confirmPassword': 'Xác nhận mật khẩu mới',
 
     'toast.saveSuccess': 'Đã lưu thành công!',
     'toast.saveError': 'Lỗi khi lưu.',
     'toast.deleteSuccess': 'Đã xóa thành công!',
     'toast.deleteError': 'Lỗi khi xóa.',
     'toast.passwordChanged': 'Đã cập nhật mật khẩu!',
+    'error.passwordMismatch': 'Mật khẩu xác nhận không khớp',
 
     'tree.scrollZoom': 'Cuộn để phóng to • Kéo để di chuyển • Nhấn +/- để mở rộng'
   },
@@ -232,12 +235,15 @@ const translations = {
     'form.deleteConfirm': 'Are you sure you want to delete this member? This cannot be undone.',
     'form.fileSizeError': 'File is too large. Max 5MB.',
     'form.newPassword': 'New Password',
+    'form.currentPassword': 'Current Password',
+    'form.confirmPassword': 'Confirm New Password',
 
     'toast.saveSuccess': 'Saved successfully!',
     'toast.saveError': 'Error saving member.',
     'toast.deleteSuccess': 'Deleted successfully!',
     'toast.deleteError': 'Error deleting member.',
     'toast.passwordChanged': 'Password updated successfully!',
+    'error.passwordMismatch': 'Passwords do not match',
 
     'tree.scrollZoom': 'Scroll to zoom • Drag to pan • Click +/- to expand'
   }
