@@ -41,6 +41,14 @@ const translations = {
     'btn.uploadPhoto': 'Tải ảnh lên',
     'btn.removePhoto': 'Xóa ảnh',
     'btn.view': 'Xem',
+    'btn.create': 'Tạo người dùng',
+    
+    'admin.users': 'Quản lý Người dùng',
+    'admin.manageUsers': 'Quản lý Tài khoản Hệ thống',
+    'admin.createUser': 'Tạo tài khoản mới',
+    'admin.role': 'Vai trò',
+    'admin.confirmDelete': 'Xóa người dùng này?',
+    'admin.you': 'Bạn',
     
     'stats.totalMembers': 'Tổng thành viên',
     'stats.living': 'Đang sống',
@@ -140,6 +148,14 @@ const translations = {
     'btn.uploadPhoto': 'Upload Photo',
     'btn.removePhoto': 'Remove Photo',
     'btn.view': 'View',
+    'btn.create': 'Create User',
+
+    'admin.users': 'Manage Users',
+    'admin.manageUsers': 'System User Management',
+    'admin.createUser': 'Create New User',
+    'admin.role': 'Role',
+    'admin.confirmDelete': 'Delete this user?',
+    'admin.you': 'You',
 
     'stats.totalMembers': 'Total Members',
     'stats.living': 'Living',

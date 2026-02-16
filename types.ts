@@ -6,8 +6,8 @@ export enum Gender {
 
 export enum Role {
   ADMIN = 'ADMIN',
-  USER = 'USER',
-  GUEST = 'GUEST'
+  EDITOR = 'EDITOR',
+  READ_ONLY = 'READ_ONLY'
 }
 
 export interface FamilyMember {
@@ -32,8 +32,10 @@ export interface FamilyMember {
 }
 
 export interface User {
+  id: string;
   username: string;
   role: Role;
+  createdAt: string;
 }
 
 export interface TreeStats {

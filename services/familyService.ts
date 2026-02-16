@@ -1,4 +1,4 @@
-import { FamilyMember, TreeStats, AuditLog, Role } from '../types';
+import { FamilyMember, TreeStats, AuditLog, Role, User } from '../types';
 
 // Admin Token (session token) stored in memory
 let adminToken = '';
@@ -25,9 +25,15 @@ export const login = async (password: string, username: string = 'admin'): Promi
             const data = await response.json();
             if (data.token) {
                 setAdminToken(data.token);
+                // Map DB role string to Enum if needed, though they should match
+                const roleStr = data.user?.role;
+                // Fallback for legacy 'USER' role to 'READ_ONLY'
+                let role = roleStr as Role;
+                if (roleStr === 'USER') role = Role.READ_ONLY;
+
                 return {
                     token: data.token,
-                    role: data.user?.role || Role.USER,
+                    role: role || Role.READ_ONLY,
                     username: data.user?.username
                 };
             }
@@ -38,6 +44,52 @@ export const login = async (password: string, username: string = 'admin'): Promi
         return null;
     }
 };
+
+// --- User Management Services ---
+
+export const getUsers = async (): Promise<User[]> => {
+    try {
+        const response = await fetch('/api/users', {
+            headers: { 'Authorization': `Bearer ${adminToken}` }
+        });
+        if (!response.ok) throw new Error('Failed to fetch users');
+        return await response.json();
+    } catch (err) {
+        console.error(err);
+        return [];
+    }
+};
+
+export const createUser = async (user: Omit<User, 'id' | 'createdAt'> & { password: string }): Promise<User> => {
+    const response = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminToken}` 
+        },
+        body: JSON.stringify(user)
+    });
+    
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to create user');
+    }
+    return await response.json();
+};
+
+export const deleteUser = async (id: string): Promise<void> => {
+    const response = await fetch(`/api/users?id=${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+    });
+    
+    if (!response.ok) {
+         const err = await response.json();
+         throw new Error(err.error || 'Failed to delete user');
+    }
+};
+
+// --- Existing Services ---
 
 export const runMigrations = async (): Promise<void> => {
     try {
@@ -56,10 +108,6 @@ export const runMigrations = async (): Promise<void> => {
 };
 
 export const verifyToken = async (token: string): Promise<boolean> => {
-    // This function checks if the existing token is still valid by trying a lightweight fetch or explicit endpoint
-    // For now, we can try to fetch members with it (if we restricted GET) or assume valid until 401.
-    // However, to properly support auto-login in App.tsx, we should ideally validate it.
-    // For this simple implementation, we'll set it and let the first API call fail if invalid.
     setAdminToken(token);
     return true; 
 };

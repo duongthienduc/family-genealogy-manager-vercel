@@ -7,9 +7,10 @@ import Dashboard from './components/Dashboard';
 import Modal from './components/Modal';
 import MemberForm from './components/MemberForm';
 import MemberDetail from './components/MemberDetail';
+import UserManagement from './components/admin/UserManagement';
 import Button from './components/Button';
 import Input from './components/Input';
-import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, GripHorizontal } from 'lucide-react';
+import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, Users as UsersIcon } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { Toast, ToastMessage, ToastType } from './components/Toast';
 import { formatName, normalizeSearchText } from './utils/textUtils';
@@ -19,6 +20,7 @@ const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'tree' | 'table' | 'dashboard'>('tree');
   const [userRole, setUserRole] = useState<Role | null>(null);
+  const [currentUsername, setCurrentUsername] = useState<string>('');
   
   // Login State
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -35,6 +37,7 @@ const App: React.FC = () => {
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [isUserMgmtOpen, setIsUserMgmtOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
   // Action Loading States
@@ -43,6 +46,10 @@ const App: React.FC = () => {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const { t, language, setLanguage } = useLanguage();
+
+  // Derived Permissions
+  const canEdit = userRole === Role.ADMIN || userRole === Role.EDITOR;
+  const isAdmin = userRole === Role.ADMIN;
 
   // Load Theme
   useEffect(() => {
@@ -79,20 +86,26 @@ const App: React.FC = () => {
     setLoading(false);
   };
 
-  const verifyStoredToken = async (token: string, storedRole: Role) => {
+  const verifyStoredToken = async (token: string, storedRole: Role, storedUsername: string) => {
       await familyService.verifyToken(token);
       // Auto-run migrations on re-auth from token as well
       familyService.runMigrations(); 
       setUserRole(storedRole);
+      setCurrentUsername(storedUsername);
   };
 
   useEffect(() => {
     // Check both localStorage (remember me) and sessionStorage (active session)
     const storedToken = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
-    const storedRole = (localStorage.getItem('auth_role') || sessionStorage.getItem('auth_role')) as Role;
+    // Ensure we parse the stored role correctly, defaulting to READ_ONLY if invalid/missing
+    let storedRole = (localStorage.getItem('auth_role') || sessionStorage.getItem('auth_role')) as Role;
+    // Map legacy 'USER' to 'READ_ONLY' if stored
+    if ((storedRole as any) === 'USER') storedRole = Role.READ_ONLY;
+
+    const storedUser = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '';
 
     if (storedToken) {
-        verifyStoredToken(storedToken, storedRole || Role.USER);
+        verifyStoredToken(storedToken, storedRole || Role.READ_ONLY, storedUser);
     }
   }, []);
 
@@ -118,24 +131,21 @@ const App: React.FC = () => {
       setLoginError('');
 
       try {
-          // Allow login for 'family' or 'admin' or others
           const result = await familyService.login(password, username);
           
           if (result) {
-              const { token, role } = result;
+              const { token, role, username: resUsername } = result;
               
               // Save token based on 'Remember Me' preference
-              if (rememberMe) {
-                  localStorage.setItem('auth_token', token);
-                  localStorage.setItem('auth_role', role);
-              } else {
-                  sessionStorage.setItem('auth_token', token);
-                  sessionStorage.setItem('auth_role', role);
-              }
+              const storage = rememberMe ? localStorage : sessionStorage;
+              storage.setItem('auth_token', token);
+              storage.setItem('auth_role', role);
+              storage.setItem('auth_user', resUsername);
 
               // Trigger migrations automatically on login
               await familyService.runMigrations();
               setUserRole(role);
+              setCurrentUsername(resUsername);
           } else {
               setLoginError(t('login.error'));
           }
@@ -146,12 +156,9 @@ const App: React.FC = () => {
       }
   };
 
-  const handleGuestLogin = () => {
-      setUserRole(Role.USER); // Treat guest as read-only user but without persistence
-  };
-
   const handleLogout = () => {
     setUserRole(null);
+    setCurrentUsername('');
     setIsLoginModalOpen(false);
     setUsername('');
     setPassword('');
@@ -161,8 +168,10 @@ const App: React.FC = () => {
     // Clear both storages
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_role');
+    localStorage.removeItem('auth_user');
     sessionStorage.removeItem('auth_token');
     sessionStorage.removeItem('auth_role');
+    sessionStorage.removeItem('auth_user');
   };
 
   const handleSaveMember = async (data: FamilyMember) => {
@@ -232,11 +241,6 @@ const App: React.FC = () => {
                 <Button className="w-full justify-center" size="lg" onClick={() => setIsLoginModalOpen(true)}>
                 <Lock className="mr-2" size={18} /> {t('login.admin')}
                 </Button>
-                {/* 
-                  Note: Role.USER logic is handled in handleLoginSubmit now. 
-                  Users can log in as 'family' or 'admin'. 
-                  Guest button is for purely public read-only (if you want to keep it).
-                */}
             </div>
           ) : (
              <form onSubmit={handleLoginSubmit} className="space-y-4">
@@ -246,7 +250,7 @@ const App: React.FC = () => {
                         label={t('login.username')}
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="admin or family"
+                        placeholder="e.g. admin"
                         autoFocus
                         disabled={isLoggingIn}
                      />
@@ -370,7 +374,15 @@ const App: React.FC = () => {
                  )}
              </div>
 
-             {userRole === Role.ADMIN && (
+             {/* Admin: User Management */}
+             {isAdmin && (
+                 <Button size="sm" variant="secondary" onClick={() => setIsUserMgmtOpen(true)} className="hidden sm:flex">
+                     <UsersIcon size={16} className="mr-1" /> {t('admin.users')}
+                 </Button>
+             )}
+
+             {/* Add Member: Admin or Editor */}
+             {canEdit && (
                 <Button size="sm" onClick={() => setIsAdding(true)}>
                     <Plus size={16} className="mr-1" /> <span className="hidden sm:inline">{t('btn.addMember')}</span>
                 </Button>
@@ -407,7 +419,7 @@ const App: React.FC = () => {
                         onMemberClick={setSelectedMember}
                         onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
                         onDelete={handleDeleteMember}
-                        isAdmin={userRole === Role.ADMIN}
+                        isAdmin={canEdit} // Pass canEdit instead of isAdmin to allow Editors
                         searchTerm={searchTerm}
                      />
                 </div>
@@ -418,7 +430,7 @@ const App: React.FC = () => {
                     stats={stats} 
                     members={members} 
                     isDarkMode={isDarkMode}
-                    isAdmin={userRole === Role.ADMIN}
+                    isAdmin={isAdmin} // Dashboard audit log is strictly Admin only
                 />
             </div>
         )}
@@ -437,7 +449,7 @@ const App: React.FC = () => {
                 allMembers={members}
                 onClose={() => setSelectedMember(null)}
                 onEdit={() => setIsEditing(true)}
-                isAdmin={userRole === Role.ADMIN}
+                isAdmin={canEdit} // Allow Editors to see Edit button
             />
         )}
       </Modal>
@@ -459,6 +471,16 @@ const App: React.FC = () => {
                 isDeleting={isDeleting}
             />
         </div>
+      </Modal>
+
+      {/* User Management Modal */}
+      <Modal
+         isOpen={isUserMgmtOpen}
+         onClose={() => setIsUserMgmtOpen(false)}
+         title={t('admin.manageUsers')}
+         size="lg"
+      >
+         <UserManagement currentUser={currentUsername} />
       </Modal>
 
     </div>
