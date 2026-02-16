@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { FamilyMember, Gender } from '../types';
 import Button from './Button';
 import Input from './Input';
@@ -7,6 +7,7 @@ import { Trash2, Upload, User, X, Loader2, CheckCircle2, AlertCircle, AlertTrian
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatName } from '../utils/textUtils';
 import { getThumbnailUrl } from '../utils/imageUtils';
+import ImageCropper from './ImageCropper';
 
 interface MemberFormProps {
   initialData?: FamilyMember;
@@ -17,45 +18,6 @@ interface MemberFormProps {
   isSaving?: boolean;
   isDeleting?: boolean;
 }
-
-// Utility to resize image before upload to save bandwidth/storage
-const resizeImage = (file: File, maxWidth = 800): Promise<Blob> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target?.result as string;
-      img.onload = () => {
-        const elem = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxWidth) {
-          height = Math.round(height * (maxWidth / width));
-          width = maxWidth;
-        }
-
-        elem.width = width;
-        elem.height = height;
-        const ctx = elem.getContext('2d');
-        if (!ctx) {
-            reject(new Error("Canvas context failed"));
-            return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        
-        // Export as JPEG with 0.8 quality
-        ctx.canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("Blob creation failed"));
-        }, 'image/jpeg', 0.8);
-      };
-      img.onerror = (err) => reject(err);
-    };
-    reader.onerror = (err) => reject(err);
-  });
-};
 
 const MemberForm: React.FC<MemberFormProps> = ({ 
   initialData, 
@@ -79,6 +41,9 @@ const MemberForm: React.FC<MemberFormProps> = ({
   });
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  
+  // Cropper State
+  const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
 
   const { t, language } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -93,10 +58,35 @@ const MemberForm: React.FC<MemberFormProps> = ({
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > 10 * 1024 * 1024) { 
+        setPhotoStatus('error');
+        setPhotoMessage(t('form.fileSizeError'));
+        return;
+    }
+
+    // Read file as Data URL for the cropper
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+        setCropImageSrc(reader.result as string);
+        // Clear input so same file can be selected again if needed
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    });
+    reader.readAsDataURL(file);
+  };
+
+  const handleCropComplete = async (croppedBlob: Blob) => {
+    // Close cropper
+    setCropImageSrc(null);
+    
+    // Start Upload
+    await uploadToCloudinary(croppedBlob);
+  };
+
+  const uploadToCloudinary = async (fileBlob: Blob) => {
     const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
     const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 
@@ -108,22 +98,11 @@ const MemberForm: React.FC<MemberFormProps> = ({
     }
 
     setPhotoStatus('loading');
-    setPhotoMessage(t('form.photoUploading') || 'Optimizing & Uploading...'); // Optional translation fallback
-
-    // Validation
-    if (file.size > 10 * 1024 * 1024) { // 10MB Hard Limit (we resize anyway, but good to check)
-        setPhotoStatus('error');
-        setPhotoMessage(t('form.fileSizeError'));
-        return;
-    }
+    setPhotoMessage(t('form.photoUploading') || 'Uploading...');
 
     try {
-        // 1. Client-side Resize
-        const optimizedBlob = await resizeImage(file, 800);
-        
-        // 2. Upload to Cloudinary
         const formData = new FormData();
-        formData.append('file', optimizedBlob);
+        formData.append('file', fileBlob);
         formData.append('upload_preset', uploadPreset); 
         formData.append('cloud_name', cloudName);
 
@@ -145,9 +124,8 @@ const MemberForm: React.FC<MemberFormProps> = ({
              
              // Clear success message after 3 seconds
              setTimeout(() => {
-                if (photoStatus === 'success') {
-                    setPhotoMessage('');
-                }
+                setPhotoStatus((prev) => prev === 'success' ? 'idle' : prev);
+                setPhotoMessage((prev) => prev === t('form.photoSuccess') ? '' : prev);
              }, 3000);
         } else {
              throw new Error('No url returned');
@@ -173,6 +151,15 @@ const MemberForm: React.FC<MemberFormProps> = ({
 
   return (
     <>
+      {/* Cropper Modal (Overlay) */}
+      {cropImageSrc && (
+          <ImageCropper 
+            imageSrc={cropImageSrc} 
+            onCropComplete={handleCropComplete} 
+            onCancel={() => { setCropImageSrc(null); setPhotoStatus('idle'); }} 
+          />
+      )}
+
       <form onSubmit={(e) => { e.preventDefault(); onSubmit(formData); }} className="space-y-4 text-slate-900 dark:text-white">
         {/* Photo Upload Section */}
         <div className="flex flex-col items-center mb-6">
@@ -202,7 +189,7 @@ const MemberForm: React.FC<MemberFormProps> = ({
               ref={fileInputRef} 
               className="hidden" 
               accept="image/*" 
-              onChange={handlePhotoUpload}
+              onChange={handleFileSelect}
               disabled={isLoading}
           />
           

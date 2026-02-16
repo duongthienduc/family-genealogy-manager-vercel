@@ -4,6 +4,7 @@ import { getAuditLogs } from '../services/familyService';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis } from 'recharts';
 import { Users, Activity, Clock, Layers, FileText } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import StatCard from './StatCard';
 
 interface DashboardProps {
   stats: TreeStats;
@@ -45,18 +46,6 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, members, isDarkMode, isAdm
     count: decades[k]
   }));
 
-  const Card = ({ title, value, icon, color }: any) => (
-    <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-between transition-colors">
-      <div>
-        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{title}</p>
-        <p className="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">{value}</p>
-      </div>
-      <div className={`p-3 rounded-full ${color} text-white shadow-lg`}>
-        {icon}
-      </div>
-    </div>
-  );
-
   const tooltipStyle = {
     backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
     border: isDarkMode ? '1px solid #334155' : '1px solid #e2e8f0',
@@ -69,14 +58,17 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, members, isDarkMode, isAdm
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('nav.stats')}</h2>
       
+      {/* Stats Cards Row */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card title={t('stats.totalMembers')} value={stats.totalMembers} icon={<Users size={20} />} color="bg-blue-500" />
-        <Card title={t('stats.living')} value={stats.livingMembers} icon={<Activity size={20} />} color="bg-green-500" />
-        <Card title={t('stats.avgLifespan')} value={`${stats.averageLifespan} yrs`} icon={<Clock size={20} />} color="bg-orange-500" />
-        <Card title={t('stats.generations')} value={stats.generations} icon={<Layers size={20} />} color="bg-purple-500" />
+        <StatCard title={t('stats.totalMembers')} value={stats.totalMembers} icon={<Users size={20} />} colorClass="bg-blue-500" />
+        <StatCard title={t('stats.living')} value={stats.livingMembers} icon={<Activity size={20} />} colorClass="bg-green-500" />
+        <StatCard title={t('stats.avgLifespan')} value={`${stats.averageLifespan} yrs`} icon={<Clock size={20} />} colorClass="bg-orange-500" />
+        <StatCard title={t('stats.generations')} value={stats.generations} icon={<Layers size={20} />} colorClass="bg-purple-500" />
       </div>
 
+      {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Gender Pie Chart */}
         <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 transition-colors">
           <h3 className="text-lg font-semibold text-slate-800 dark:text-white mb-4">{t('stats.genderDist')}</h3>
           <div className="h-64">
@@ -111,6 +103,7 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, members, isDarkMode, isAdm
           </div>
         </div>
 
+        {/* Decade Bar Chart */}
         <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 transition-colors">
           <h3 className="text-lg font-semibold text-slate-800 dark:text-white mb-4">{t('stats.birthsByDecade')}</h3>
           <div className="h-64">
