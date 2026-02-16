@@ -5,7 +5,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus } from 'lucide-react';
 import Button from '../ui/Button';
 import EventModal from './EventModal';
-import { LunarDate } from 'lunar-javascript';
+import { Solar, Lunar } from 'lunar-javascript';
 
 interface CalendarViewProps {
   isAdmin: boolean;
@@ -25,8 +25,15 @@ const CalendarView: React.FC<CalendarViewProps> = ({ isAdmin }) => {
   useEffect(() => {
     // Initialize current lunar year based on current date
     const today = new Date();
-    const lunarToday = LunarDate.fromSolarDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
-    setCurrentLunarYear(lunarToday.getYear());
+    try {
+        const solar = Solar.fromYmd(today.getFullYear(), today.getMonth() + 1, today.getDate());
+        const lunar = Lunar.fromSolar(solar);
+        setCurrentLunarYear(lunar.getYear());
+    } catch (e) {
+        console.error("Error initializing lunar date", e);
+        // Fallback to simple solar year if library fails
+        setCurrentLunarYear(today.getFullYear());
+    }
     
     loadEvents();
   }, []);
@@ -87,10 +94,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({ isAdmin }) => {
 
   const getGregorianDateString = (lunarDay: number, lunarMonth: number, lunarYear: number) => {
     try {
-      // Assuming non-leap month for simplicity in display, or check logic
-      const lunar = LunarDate.fromLunarDate(lunarYear, lunarMonth, lunarDay, false);
-      const solar = lunar.toSolarDate();
-      return `${solar.getDate()}/${solar.getMonth()}/${solar.getYear()}`;
+      // Lunar.fromYmd(year, month, day)
+      // Handles conversion. Note: assumes non-leap month unless specified, which fits our simple data model
+      const lunar = Lunar.fromYmd(lunarYear, lunarMonth, lunarDay);
+      const solar = lunar.getSolar();
+      return `${solar.getDay()}/${solar.getMonth()}/${solar.getYear()}`;
     } catch (e) {
       return '?';
     }
