@@ -77,8 +77,8 @@ const translations = {
     
     'form.addTitle': 'Thêm thành viên mới',
     'form.editTitle': 'Chỉnh sửa thành viên',
-    'form.firstName': 'Tên',
-    'form.lastName': 'Họ',
+    'form.firstName': 'Tên (Tên gọi)',
+    'form.lastName': 'Họ và Tên đệm',
     'form.gender': 'Giới tính',
     'form.photo': 'Ảnh đại diện',
     'form.photoSuccess': 'Tải ảnh thành công',
@@ -173,8 +173,8 @@ const translations = {
 
     'form.addTitle': 'Add New Member',
     'form.editTitle': 'Edit Member',
-    'form.firstName': 'First Name',
-    'form.lastName': 'Last Name',
+    'form.firstName': 'Given Name',
+    'form.lastName': 'Family Name',
     'form.gender': 'Gender',
     'form.photo': 'Profile Photo',
     'form.photoSuccess': 'Photo uploaded successfully',

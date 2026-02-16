@@ -4,6 +4,7 @@ import { Calendar, Users, Briefcase, MapPin, ScrollText, Sparkles, User, Cross }
 import Button from './Button';
 import { getHistoricalContext } from '../services/geminiService';
 import { useLanguage } from '../contexts/LanguageContext';
+import { formatName } from '../utils/textUtils';
 
 interface MemberDetailProps {
   member: FamilyMember;
@@ -21,7 +22,7 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
   const getMemberName = (id?: string) => {
     if (!id) return t('form.unknown');
     const m = allMembers.find(mem => mem.id === id);
-    return m ? `${m.firstName} ${m.lastName}` : t('form.unknown');
+    return m ? formatName(m.firstName, m.lastName, language) : t('form.unknown');
   };
 
   const handleGetHistory = async () => {
@@ -47,7 +48,9 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
         <div className="flex-1">
           <div className="flex justify-between items-start">
             <div>
-              <h3 className="text-3xl font-bold text-slate-900 dark:text-white">{member.firstName} {member.lastName}</h3>
+              <h3 className="text-3xl font-bold text-slate-900 dark:text-white">
+                {formatName(member.firstName, member.lastName, language)}
+              </h3>
               <div className="flex items-center gap-2 mt-2 text-slate-600 dark:text-slate-400">
                 <span className={`px-2 py-0.5 rounded text-xs font-semibold ${member.isAlive ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
                   {member.isAlive ? t('detail.living') : t('detail.deceased')}

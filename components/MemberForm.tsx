@@ -5,6 +5,7 @@ import Input from './Input';
 import Modal from './Modal';
 import { Trash2, Upload, User, X, Loader2, CheckCircle2, AlertCircle, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { formatName } from '../utils/textUtils';
 
 interface MemberFormProps {
   initialData?: FamilyMember;
@@ -39,7 +40,7 @@ const MemberForm: React.FC<MemberFormProps> = ({
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   // Photo upload states
@@ -257,7 +258,7 @@ const MemberForm: React.FC<MemberFormProps> = ({
              >
                <option value="">{t('form.unknown')}</option>
                {possibleParents.filter(m => m.gender === Gender.MALE).map(p => (
-                   <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
+                   <option key={p.id} value={p.id}>{formatName(p.firstName, p.lastName, language)}</option>
                ))}
              </select>
           </div>
@@ -271,7 +272,7 @@ const MemberForm: React.FC<MemberFormProps> = ({
              >
                <option value="">{t('form.unknown')}</option>
                {possibleParents.filter(m => m.gender === Gender.FEMALE).map(p => (
-                   <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
+                   <option key={p.id} value={p.id}>{formatName(p.firstName, p.lastName, language)}</option>
                ))}
              </select>
           </div>
@@ -287,7 +288,7 @@ const MemberForm: React.FC<MemberFormProps> = ({
              >
                <option value="">{t('form.none')}</option>
                {possibleParents.map(p => (
-                   <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
+                   <option key={p.id} value={p.id}>{formatName(p.firstName, p.lastName, language)}</option>
                ))}
              </select>
           </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { FamilyMember, Gender } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
+import { formatName } from '../utils/textUtils';
 
 interface FamilyTreeProps {
   members: FamilyMember[];
@@ -15,7 +16,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   // Resize observer
   useEffect(() => {
@@ -142,7 +143,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     // Check match function
     const isMatch = (d: any) => {
         if (!searchTerm) return true;
-        const name = `${d.data.firstName} ${d.data.lastName}`.toLowerCase();
+        const name = formatName(d.data.firstName, d.data.lastName, language).toLowerCase();
         return name.includes(searchTerm.toLowerCase());
     };
 
@@ -236,7 +237,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .attr("font-weight", "bold")
       .attr("class", "node-name")
       .text((d: any) => {
-          const name = `${d.data.firstName} ${d.data.lastName}`;
+          const name = formatName(d.data.firstName, d.data.lastName, language);
           return name.length > 18 ? name.substring(0, 16) + "..." : name;
       });
 
@@ -299,7 +300,13 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         }
         
         // Text Colors
-        el.select("text.node-name").attr("fill", isDarkMode ? "#f1f5f9" : "#1e293b");
+        el.select("text.node-name")
+            .attr("fill", isDarkMode ? "#f1f5f9" : "#1e293b")
+            .text(() => {
+                const name = formatName(d.data.firstName, d.data.lastName, language);
+                return name.length > 18 ? name.substring(0, 16) + "..." : name;
+            });
+
         el.select("text.node-date").attr("fill", isDarkMode ? "#94a3b8" : "#64748b");
         
         // Toggle Button
@@ -361,7 +368,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         .attr("text-anchor", "middle")
         .attr("font-size", "11px")
         .attr("fill", isDarkMode ? "#cbd5e1" : "#475569")
-        .text((d: any) => `❤️ ${d.data.spouse.firstName} ${d.data.spouse.lastName}`);
+        .text((d: any) => `❤️ ${formatName(d.data.spouse.firstName, d.data.spouse.lastName, language)}`);
 
     if (!svg.attr("data-centered")) {
          svg.attr("data-centered", "true");
@@ -371,7 +378,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
          svg.call(zoom.transform, d3Any.zoomIdentity.translate(width/2 - centerX * scale, 50).scale(scale));
     }
 
-  }, [members, dimensions, collapsedIds, onMemberClick, searchTerm, isDarkMode]);
+  }, [members, dimensions, collapsedIds, onMemberClick, searchTerm, isDarkMode, language]);
 
   const toggleCollapse = (id: string) => {
       setCollapsedIds(prev => {

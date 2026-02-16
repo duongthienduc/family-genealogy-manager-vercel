@@ -11,6 +11,7 @@ import Input from './components/Input';
 import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { Toast, ToastMessage, ToastType } from './components/Toast';
+import { formatName } from './utils/textUtils';
 
 const App: React.FC = () => {
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -180,7 +181,7 @@ const App: React.FC = () => {
 
   // Filter for search suggestion dropdown
   const filteredMembers = members.filter(m => 
-    `${m.firstName} ${m.lastName}`.toLowerCase().includes(searchTerm.toLowerCase())
+    formatName(m.firstName, m.lastName, language).toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const stats: TreeStats = familyService.calculateStats(members);
@@ -318,7 +319,7 @@ const App: React.FC = () => {
                     <div className="absolute top-full mt-2 w-full bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-100 dark:border-slate-700 py-2 max-h-60 overflow-y-auto z-20">
                         {filteredMembers.map(m => (
                             <div key={m.id} className="px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer text-sm dark:text-slate-200" onClick={() => { setSelectedMember(m); setSearchTerm(''); }}>
-                                {m.firstName} {m.lastName}
+                                {formatName(m.firstName, m.lastName, language)}
                             </div>
                         ))}
                     </div>
@@ -370,7 +371,7 @@ const App: React.FC = () => {
       <Modal 
         isOpen={!!selectedMember && !isEditing} 
         onClose={() => setSelectedMember(null)} 
-        title={selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : ""}
+        title={selectedMember ? formatName(selectedMember.firstName, selectedMember.lastName, language) : ""}
         size="lg"
       >
         {selectedMember && (
