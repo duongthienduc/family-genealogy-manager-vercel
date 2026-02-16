@@ -86,7 +86,8 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    const storedToken = localStorage.getItem('admin_token');
+    // Check both localStorage (remember me) and sessionStorage (active session)
+    const storedToken = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
     if (storedToken) {
         verifyStoredToken(storedToken);
     }
@@ -115,9 +116,16 @@ const App: React.FC = () => {
 
       try {
           const user = username || 'admin';
-          const success = await familyService.login(password, user);
+          const token = await familyService.login(password, user);
           
-          if (success) {
+          if (token) {
+              // Save token based on 'Remember Me' preference
+              if (rememberMe) {
+                  localStorage.setItem('admin_token', token);
+              } else {
+                  sessionStorage.setItem('admin_token', token);
+              }
+
               // Trigger migrations automatically on login
               await familyService.runMigrations();
               setUserRole(Role.ADMIN);
@@ -143,7 +151,9 @@ const App: React.FC = () => {
     setRememberMe(false);
     familyService.setAdminToken('');
     setMembers([]);
+    // Clear both storages
     localStorage.removeItem('admin_token');
+    sessionStorage.removeItem('admin_token');
   };
 
   const handleSaveMember = async (data: FamilyMember) => {

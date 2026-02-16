@@ -7,7 +7,7 @@ export const setAdminToken = (token: string) => {
     adminToken = token;
 };
 
-export const login = async (password: string, username: string = 'admin'): Promise<boolean> => {
+export const login = async (password: string, username: string = 'admin'): Promise<string | null> => {
     try {
         const response = await fetch('/api/auth', {
             method: 'POST',
@@ -19,14 +19,14 @@ export const login = async (password: string, username: string = 'admin'): Promi
             const data = await response.json();
             if (data.token) {
                 setAdminToken(data.token);
-                // Also store token in localStorage for persistence handled in App.tsx
-                return true;
+                // Persistence is handled in App.tsx using this return value
+                return data.token;
             }
         }
-        return false;
+        return null;
     } catch (e) {
         console.error(e);
-        return false;
+        return null;
     }
 };
 
