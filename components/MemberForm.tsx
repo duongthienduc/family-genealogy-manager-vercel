@@ -114,13 +114,15 @@ const MemberForm: React.FC<MemberFormProps> = ({
             onChange={e => handleChange('birthDate', e.target.value)} 
             disabled={isLoading}
           />
-          <Input 
-            type="date" 
-            label={t('form.dod')} 
-            value={formData.deathDate || ''} 
-            onChange={e => handleChange('deathDate', e.target.value)} 
-            disabled={formData.isAlive || isLoading}
-          />
+          {!formData.isAlive && (
+            <Input 
+              type="date" 
+              label={t('form.dod')} 
+              value={formData.deathDate || ''} 
+              onChange={e => handleChange('deathDate', e.target.value)} 
+              disabled={isLoading}
+            />
+          )}
         </div>
 
          <div className="grid grid-cols-2 gap-4">
