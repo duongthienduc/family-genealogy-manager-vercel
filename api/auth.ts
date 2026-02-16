@@ -16,12 +16,15 @@ export default async function handler(req: Request) {
         return new Response(JSON.stringify({ error: 'Username and Password required' }), { status: 400 });
       }
 
+      console.log(`Attempting login for user: ${username}`);
+
       // Check user
       let rows;
       try {
         const result = await pool.query('SELECT * FROM auth_users WHERE username = $1', [username]);
         rows = result.rows;
       } catch (dbError: any) {
+        console.error("Database Query Error:", dbError);
         // Check for "relation does not exist" error (Postgres error code 42P01)
         if (dbError.code === '42P01') {
            return new Response(JSON.stringify({ 
@@ -33,12 +36,18 @@ export default async function handler(req: Request) {
       
       const user = rows[0];
 
-      // Fallback for first run/demo if DB is empty
-      if (!user && username === 'admin' && password === 'admin123') {
-           return new Response(JSON.stringify({ error: 'User not found. Please ensure database is seeded.' }), { status: 401 });
+      if (!user) {
+          console.log("User not found in DB.");
+          if (username === 'admin' && password === 'admin123') {
+             return new Response(JSON.stringify({ error: 'User not found. Please ensure database is seeded.' }), { status: 401 });
+          }
+          return new Response(JSON.stringify({ error: 'Invalid credentials' }), { status: 401 });
       }
 
-      if (user && await bcrypt.compare(password, user.password_hash)) {
+      const isValid = await bcrypt.compare(password, user.password_hash);
+
+      if (isValid) {
+        console.log("Password valid. Creating session.");
         // Create Session
         const token = randomUUID();
         // Expires in 24 hours
@@ -54,10 +63,11 @@ export default async function handler(req: Request) {
           headers: { 'Content-Type': 'application/json' }
         });
       } else {
+        console.log("Invalid password.");
         return new Response(JSON.stringify({ error: 'Invalid credentials' }), { status: 401 });
       }
     } catch (error) {
-      console.error(error);
+      console.error("Login Handler Error:", error);
       return new Response(JSON.stringify({ error: 'Server error' }), { status: 500 });
     }
   }
