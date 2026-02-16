@@ -1,4 +1,4 @@
-import { FamilyMember, TreeStats, AuditLog } from '../types';
+import { FamilyMember, TreeStats, AuditLog, Role } from '../types';
 
 // Admin Token (session token) stored in memory
 let adminToken = '';
@@ -7,7 +7,13 @@ export const setAdminToken = (token: string) => {
     adminToken = token;
 };
 
-export const login = async (password: string, username: string = 'admin'): Promise<string | null> => {
+interface LoginResponse {
+    token: string;
+    role: Role;
+    username: string;
+}
+
+export const login = async (password: string, username: string = 'admin'): Promise<LoginResponse | null> => {
     try {
         const response = await fetch('/api/auth', {
             method: 'POST',
@@ -19,8 +25,11 @@ export const login = async (password: string, username: string = 'admin'): Promi
             const data = await response.json();
             if (data.token) {
                 setAdminToken(data.token);
-                // Persistence is handled in App.tsx using this return value
-                return data.token;
+                return {
+                    token: data.token,
+                    role: data.user?.role || Role.USER,
+                    username: data.user?.username
+                };
             }
         }
         return null;

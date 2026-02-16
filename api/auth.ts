@@ -58,7 +58,14 @@ export default async function handler(req: any, res: any) {
             [token, user.id, expiresAt]
         );
 
-        return res.status(200).json({ success: true, token });
+        return res.status(200).json({ 
+            success: true, 
+            token,
+            user: {
+                username: user.username,
+                role: user.role
+            }
+        });
       } else {
         console.log("Invalid password.");
         return res.status(401).json({ error: 'Invalid credentials' });

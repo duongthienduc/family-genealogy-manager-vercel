@@ -21,7 +21,7 @@ const App: React.FC = () => {
   const [userRole, setUserRole] = useState<Role | null>(null);
   
   // Login State
-  const [isLoginAdmin, setIsLoginAdmin] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -79,18 +79,20 @@ const App: React.FC = () => {
     setLoading(false);
   };
 
-  const verifyStoredToken = async (token: string) => {
+  const verifyStoredToken = async (token: string, storedRole: Role) => {
       await familyService.verifyToken(token);
       // Auto-run migrations on re-auth from token as well
       familyService.runMigrations(); 
-      setUserRole(Role.ADMIN);
+      setUserRole(storedRole);
   };
 
   useEffect(() => {
     // Check both localStorage (remember me) and sessionStorage (active session)
-    const storedToken = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+    const storedToken = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
+    const storedRole = (localStorage.getItem('auth_role') || sessionStorage.getItem('auth_role')) as Role;
+
     if (storedToken) {
-        verifyStoredToken(storedToken);
+        verifyStoredToken(storedToken, storedRole || Role.USER);
     }
   }, []);
 
@@ -110,26 +112,30 @@ const App: React.FC = () => {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
-  const handleAdminLoginSubmit = async (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       setIsLoggingIn(true);
       setLoginError('');
 
       try {
-          const user = username || 'admin';
-          const token = await familyService.login(password, user);
+          // Allow login for 'family' or 'admin' or others
+          const result = await familyService.login(password, username);
           
-          if (token) {
+          if (result) {
+              const { token, role } = result;
+              
               // Save token based on 'Remember Me' preference
               if (rememberMe) {
-                  localStorage.setItem('admin_token', token);
+                  localStorage.setItem('auth_token', token);
+                  localStorage.setItem('auth_role', role);
               } else {
-                  sessionStorage.setItem('admin_token', token);
+                  sessionStorage.setItem('auth_token', token);
+                  sessionStorage.setItem('auth_role', role);
               }
 
               // Trigger migrations automatically on login
               await familyService.runMigrations();
-              setUserRole(Role.ADMIN);
+              setUserRole(role);
           } else {
               setLoginError(t('login.error'));
           }
@@ -141,20 +147,22 @@ const App: React.FC = () => {
   };
 
   const handleGuestLogin = () => {
-      setUserRole(Role.USER);
+      setUserRole(Role.USER); // Treat guest as read-only user but without persistence
   };
 
   const handleLogout = () => {
     setUserRole(null);
-    setIsLoginAdmin(false);
+    setIsLoginModalOpen(false);
     setUsername('');
     setPassword('');
     setRememberMe(false);
     familyService.setAdminToken('');
     setMembers([]);
     // Clear both storages
-    localStorage.removeItem('admin_token');
-    sessionStorage.removeItem('admin_token');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_role');
+    sessionStorage.removeItem('auth_token');
+    sessionStorage.removeItem('auth_role');
   };
 
   const handleSaveMember = async (data: FamilyMember) => {
@@ -219,25 +227,26 @@ const App: React.FC = () => {
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">{t('app.title')}</h1>
           <p className="text-slate-500 dark:text-slate-400 mb-8">{t('app.subtitle')}</p>
           
-          {!isLoginAdmin ? (
+          {!isLoginModalOpen ? (
             <div className="space-y-3">
-                <Button className="w-full justify-center" size="lg" onClick={() => setIsLoginAdmin(true)}>
+                <Button className="w-full justify-center" size="lg" onClick={() => setIsLoginModalOpen(true)}>
                 <Lock className="mr-2" size={18} /> {t('login.admin')}
                 </Button>
-                <Button className="w-full justify-center" variant="secondary" size="lg" onClick={handleGuestLogin}>
-                {t('login.guest')}
-                </Button>
-                <p className="text-xs text-slate-400 mt-6">{t('login.demo')}</p>
+                {/* 
+                  Note: Role.USER logic is handled in handleLoginSubmit now. 
+                  Users can log in as 'family' or 'admin'. 
+                  Guest button is for purely public read-only (if you want to keep it).
+                */}
             </div>
           ) : (
-             <form onSubmit={handleAdminLoginSubmit} className="space-y-4">
+             <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div className="space-y-3 text-left">
                      <Input 
                         type="text" 
                         label={t('login.username')}
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="admin"
+                        placeholder="admin or family"
                         autoFocus
                         disabled={isLoggingIn}
                      />
@@ -267,7 +276,7 @@ const App: React.FC = () => {
                     <Button type="submit" className="w-full justify-center" size="lg" isLoading={isLoggingIn}>
                         {t('login.enter')}
                     </Button>
-                     <Button type="button" variant="ghost" className="w-full justify-center" size="sm" onClick={() => { setIsLoginAdmin(false); setLoginError(''); }}>
+                     <Button type="button" variant="ghost" className="w-full justify-center" size="sm" onClick={() => { setIsLoginModalOpen(false); setLoginError(''); }}>
                         {t('login.back')}
                     </Button>
                 </div>

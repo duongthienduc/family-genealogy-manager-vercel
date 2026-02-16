@@ -12,9 +12,9 @@ const translations = {
   vi: {
     'app.title': 'Gia Phả họ Dương',
     'app.subtitle': 'Hệ thống quản lý gia phả bảo mật',
-    'login.admin': 'Đăng nhập Admin',
+    'login.admin': 'Đăng nhập',
     'login.guest': 'Đăng nhập Khách',
-    'login.demo': 'Chế độ Demo: Mật khẩu mặc định là admin123',
+    'login.demo': 'Tài khoản: admin/admin123 hoặc family/family123',
     'login.username': 'Tên đăng nhập',
     'login.password': 'Mật khẩu',
     'login.rememberMe': 'Ghi nhớ đăng nhập',
@@ -111,9 +111,9 @@ const translations = {
   en: {
     'app.title': 'The Duong Family Genealogy',
     'app.subtitle': 'Secure Family Genealogy Management System',
-    'login.admin': 'Login as Admin',
+    'login.admin': 'Login',
     'login.guest': 'Login as Guest',
-    'login.demo': 'Demo Mode: Default password is admin123',
+    'login.demo': 'Accounts: admin/admin123 or family/family123',
     'login.username': 'Username',
     'login.password': 'Password',
     'login.rememberMe': 'Remember me',

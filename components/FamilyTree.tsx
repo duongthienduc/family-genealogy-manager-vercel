@@ -189,16 +189,17 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
     const treeWidth = maxX - minX;
 
+    // Optimized Search Matching
+    const normalizedSearchTerm = normalizeSearchText(searchTerm || '');
     const isMatch = (d: any) => {
-        if (!searchTerm) return true;
-        const term = normalizeSearchText(searchTerm);
+        if (!normalizedSearchTerm) return true;
         
         const name = normalizeSearchText(formatName(d.data.firstName, d.data.lastName, language));
-        let match = name.includes(term);
+        let match = name.includes(normalizedSearchTerm);
         
         if (!match && d.data.spouse) {
              const spouseName = normalizeSearchText(formatName(d.data.spouse.firstName, d.data.spouse.lastName, language));
-             match = spouseName.includes(term);
+             match = spouseName.includes(normalizedSearchTerm);
         }
         return match;
     };

@@ -13,17 +13,18 @@ export const formatName = (firstName: string, lastName: string, language: 'vi' |
 
 /**
  * Normalizes text for search:
- * 1. Converts to lowercase
- * 2. Normalizes NFD (separates accents)
- * 3. Removes diacritics via regex
- * 4. Removes special chars
+ * 1. Trims whitespace
+ * 2. Converts to lowercase
+ * 3. Normalizes NFD (separates accents)
+ * 4. Removes diacritics via regex
+ * 5. Handles special Vietnamese characters like đ
  */
 export const normalizeSearchText = (str: string): string => {
   if (!str) return '';
   return str
+    .trim()
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'd');
+    .replace(/đ/g, 'd');
 };
