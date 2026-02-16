@@ -19,7 +19,8 @@ import { Toast, ToastMessage } from './components/ui/Toast';
 import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
-  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, Calendar as CalendarIcon
+  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, Calendar as CalendarIcon,
+  Settings, ChevronDown
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -48,6 +49,7 @@ const App: React.FC = () => {
   
   // User Menu State
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -99,17 +101,6 @@ const App: React.FC = () => {
         setIsAuthChecking(false);
     };
     initAuth();
-  }, []);
-
-  // Handle Click Outside User Menu
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
-        setIsUserMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   // Fetch Data
@@ -307,32 +298,54 @@ const App: React.FC = () => {
                     >
                         <List size={16} className="mr-2" /> {t('nav.table')}
                     </Button>
-                    <Button 
-                        variant={view === 'stats' ? 'primary' : 'ghost'} 
-                        size="sm" 
-                        onClick={() => setView('stats')}
-                        className={view === 'stats' ? '' : 'text-slate-600 dark:text-slate-400'}
+                    
+                    {/* Admin Dropdown - Hover Supported */}
+                    <div 
+                        className="relative"
+                        onMouseEnter={() => setIsAdminMenuOpen(true)}
+                        onMouseLeave={() => setIsAdminMenuOpen(false)}
                     >
-                        <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
-                    </Button>
-                    <Button 
-                        variant={view === 'calendar' ? 'primary' : 'ghost'} 
-                        size="sm" 
-                        onClick={() => setView('calendar')}
-                        className={view === 'calendar' ? '' : 'text-slate-600 dark:text-slate-400'}
-                    >
-                        <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
-                    </Button>
-                    {isSuperAdmin && (
-                        <Button 
-                            variant={view === 'users' ? 'primary' : 'ghost'} 
-                            size="sm" 
-                            onClick={() => setView('users')}
-                            className={view === 'users' ? '' : 'text-slate-600 dark:text-slate-400'}
+                        <button 
+                            className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                ['stats', 'calendar', 'users'].includes(view) 
+                                ? 'bg-blue-600 text-white dark:bg-blue-600 dark:text-white' 
+                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                            onClick={() => setIsAdminMenuOpen(!isAdminMenuOpen)}
                         >
-                            <Users size={16} className="mr-2" /> {t('admin.users')}
-                        </Button>
-                    )}
+                            <Settings size={16} className="mr-1" />
+                            {t('nav.administration')}
+                            <ChevronDown size={14} className={`ml-0.5 transition-transform ${isAdminMenuOpen ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {isAdminMenuOpen && (
+                            <div className="absolute left-0 top-full mt-1 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-left">
+                                <button 
+                                    onClick={() => { setView('stats'); setIsAdminMenuOpen(false); }}
+                                    className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'stats' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                >
+                                    <LayoutDashboard size={16} /> {t('nav.stats')}
+                                </button>
+                                <button 
+                                    onClick={() => { setView('calendar'); setIsAdminMenuOpen(false); }}
+                                    className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'calendar' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                >
+                                    <CalendarIcon size={16} /> {t('nav.calendar')}
+                                </button>
+                                {isSuperAdmin && (
+                                    <>
+                                        <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
+                                        <button 
+                                            onClick={() => { setView('users'); setIsAdminMenuOpen(false); }}
+                                            className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                        >
+                                            <Users size={16} /> {t('admin.users')}
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </nav>
             </div>
 
@@ -375,8 +388,13 @@ const App: React.FC = () => {
 
                  <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
                  
-                 {/* User Menu */}
-                 <div className="relative" ref={userMenuRef}>
+                 {/* User Menu - Hover Supported */}
+                 <div 
+                    className="relative" 
+                    ref={userMenuRef}
+                    onMouseEnter={() => setIsUserMenuOpen(true)}
+                    onMouseLeave={() => setIsUserMenuOpen(false)}
+                 >
                      <button 
                         onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                         className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
@@ -447,6 +465,10 @@ const App: React.FC = () => {
                     >
                         <List size={16} className="mr-2" /> {t('nav.table')}
                     </Button>
+                    
+                    <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
+                    <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.administration')}</div>
+
                     <Button 
                         variant={view === 'stats' ? 'primary' : 'ghost'} 
                         className="justify-start"
