@@ -20,7 +20,7 @@ const translations = {
     'login.enter': 'Xác nhận',
     'login.back': 'Quay lại',
     'login.error': 'Sai thông tin đăng nhập',
-    
+
     'nav.tree': 'Cây gia phả',
     'nav.table': 'Danh sách',
     'nav.stats': 'Thống kê',
@@ -46,7 +46,7 @@ const translations = {
     'btn.create': 'Tạo người dùng',
     'btn.changePassword': 'Đổi mật khẩu',
     'btn.reset': 'Đặt lại',
-    
+
     'menu.account': 'Tài khoản',
     'menu.viewAccount': 'Thông tin tài khoản',
     'menu.signedInAs': 'Đang đăng nhập',
@@ -58,7 +58,7 @@ const translations = {
     'admin.confirmDelete': 'Xóa người dùng này?',
     'admin.you': 'Bạn',
     'admin.resetTitle': 'Đặt lại Mật khẩu',
-    
+
     'stats.totalMembers': 'Tổng thành viên',
     'stats.living': 'Đang sống',
     'stats.avgLifespan': 'Tuổi thọ TB',
@@ -72,13 +72,13 @@ const translations = {
     'gender.male': 'Nam',
     'gender.female': 'Nữ',
     'gender.other': 'Khác',
-    
+
     'table.name': 'Họ và Tên',
     'table.gender': 'Giới tính',
     'table.dates': 'Năm sinh - Mất',
     'table.status': 'Trạng thái',
     'table.actions': 'Thao tác',
-    
+
     'detail.living': 'Đang sống',
     'detail.deceased': 'Đã mất',
     'detail.born': 'Sinh',
@@ -96,7 +96,7 @@ const translations = {
     'detail.notes': 'Ghi chú',
     'detail.clickGenerate': 'Nhấn tạo để viết tiểu sử dựa trên dữ liệu.',
     'detail.seeHistory': 'Xem bối cảnh thế giới khi họ sinh ra.',
-    
+
     'form.addTitle': 'Thêm thành viên mới',
     'form.editTitle': 'Chỉnh sửa thành viên',
     'form.firstName': 'Tên (Tên gọi)',
@@ -171,10 +171,10 @@ const translations = {
     'btn.addEvent': 'Add Event',
     'btn.logout': 'Logout',
     'btn.export': 'Export JSON',
-    'btn.save': 'Save Member',
+    'btn.save': 'Save',
     'btn.cancel': 'Cancel',
-    'btn.delete': 'Delete Member',
-    'btn.edit': 'Edit Profile',
+    'btn.delete': 'Delete',
+    'btn.edit': 'Edit',
     'btn.generate': 'Generate',
     'btn.regenerate': 'Regenerate',
     'btn.explore': 'Explore',
@@ -211,7 +211,7 @@ const translations = {
     'gender.male': 'Male',
     'gender.female': 'Female',
     'gender.other': 'Other',
-    
+
     'table.name': 'Full Name',
     'table.gender': 'Gender',
     'table.dates': 'Birth - Death',
