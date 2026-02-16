@@ -1,4 +1,4 @@
-# Kith & Kin - Modern Family Tree Application
+# Duong Family - Modern Family Tree Application
 
 A secure, interactive genealogy management system built with React, Vite, Tailwind CSS, and Neon (Postgres).
 

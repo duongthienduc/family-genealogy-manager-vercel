@@ -21,18 +21,17 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
   // Resize observer
   useEffect(() => {
     if (wrapperRef.current) {
-      const updateDim = () => {
-          if (wrapperRef.current) {
+      const resizeObserver = new ResizeObserver((entries) => {
+          for (const entry of entries) {
               setDimensions({
-                width: wrapperRef.current.clientWidth,
-                height: wrapperRef.current.clientHeight
+                  width: entry.contentRect.width,
+                  height: entry.contentRect.height
               });
           }
-      };
+      });
       
-      updateDim();
-      window.addEventListener('resize', updateDim);
-      return () => window.removeEventListener('resize', updateDim);
+      resizeObserver.observe(wrapperRef.current);
+      return () => resizeObserver.disconnect();
     }
   }, []);
 
