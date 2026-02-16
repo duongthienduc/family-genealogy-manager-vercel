@@ -15,9 +15,10 @@ import Modal from './components/ui/Modal';
 import Button from './components/ui/Button';
 import Input from './components/ui/Input';
 import { Toast, ToastMessage } from './components/ui/Toast';
+import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
-  LayoutDashboard, List, Network, Menu, Shield, Globe
+  LayoutDashboard, List, Network, Menu, Shield, Globe, Users
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -474,27 +475,23 @@ const App: React.FC = () => {
         </div>
       </main>
 
-      {/* Member Detail Sidebar */}
-      {selectedMember && !isEditing && (
-        <div className="fixed inset-y-0 right-0 w-full md:w-[480px] bg-white dark:bg-slate-900 shadow-2xl transform transition-transform duration-300 z-50 overflow-y-auto border-l border-slate-200 dark:border-slate-800 animate-in slide-in-from-right">
-            <div className="p-6">
-                <div className="flex justify-end mb-2">
-                    <button onClick={() => setSelectedMember(null)} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                        <User size={24} className="sr-only" /> 
-                        {/* Using X icon logic here via CSS or Lucide if imported, simpler to just use generic Close or button */}
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                    </button>
-                </div>
-                <MemberDetail 
-                    member={selectedMember} 
-                    allMembers={members} 
-                    onClose={() => setSelectedMember(null)}
-                    onEdit={(m) => setIsEditing(true)}
-                    isAdmin={isAdmin}
-                />
-            </div>
-        </div>
-      )}
+      {/* Member Detail Modal */}
+      <Modal 
+        isOpen={!!selectedMember && !isEditing}
+        onClose={() => setSelectedMember(null)}
+        title={selectedMember ? formatName(selectedMember.firstName, selectedMember.lastName, language) : ''}
+        size="lg"
+      >
+        {selectedMember && (
+            <MemberDetail 
+                member={selectedMember} 
+                allMembers={members} 
+                onClose={() => setSelectedMember(null)}
+                onEdit={(m) => setIsEditing(true)}
+                isAdmin={isAdmin}
+            />
+        )}
+      </Modal>
 
       {/* Add/Edit Modal */}
       <Modal 
