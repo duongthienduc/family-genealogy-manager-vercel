@@ -3,8 +3,9 @@ import { User, Role } from '../../types';
 import * as familyService from '../../services/familyService';
 import Button from '../Button';
 import Input from '../Input';
-import { Trash2, Shield, User as UserIcon, ShieldAlert } from 'lucide-react';
+import { Trash2, Shield, User as UserIcon, Key } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import ChangePasswordModal from '../ChangePasswordModal';
 
 interface UserManagementProps {
   currentUser: string;
@@ -16,6 +17,9 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState('');
+  
+  // Reset Password Modal State
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
   
   // Form State
   const [newUser, setNewUser] = useState({
@@ -130,15 +134,24 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
                           <td className="px-4 py-3">{getRoleBadge(u.role)}</td>
                           <td className="px-4 py-3 text-slate-500 text-xs">{new Date(u.createdAt).toLocaleDateString()}</td>
                           <td className="px-4 py-3 text-right">
-                              {u.username !== currentUser && (
+                              <div className="flex items-center justify-end gap-2">
                                   <button 
-                                    onClick={() => handleDelete(u.id)}
-                                    className="text-slate-400 hover:text-red-500 transition-colors"
-                                    title={t('btn.delete')}
+                                      onClick={() => setResetTarget(u)}
+                                      className="text-slate-400 hover:text-blue-500 transition-colors"
+                                      title={t('admin.resetTitle')}
                                   >
-                                      <Trash2 size={16} />
+                                      <Key size={16} />
                                   </button>
-                              )}
+                                  {u.username !== currentUser && (
+                                      <button 
+                                        onClick={() => handleDelete(u.id)}
+                                        className="text-slate-400 hover:text-red-500 transition-colors"
+                                        title={t('btn.delete')}
+                                      >
+                                          <Trash2 size={16} />
+                                      </button>
+                                  )}
+                              </div>
                           </td>
                       </tr>
                   ))}
@@ -148,6 +161,16 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
               </tbody>
           </table>
       </div>
+
+      {resetTarget && (
+          <ChangePasswordModal 
+            isOpen={true}
+            onClose={() => setResetTarget(null)}
+            userId={resetTarget.id}
+            username={resetTarget.username}
+            onSuccess={() => alert(t('toast.passwordChanged'))}
+          />
+      )}
     </div>
   );
 };

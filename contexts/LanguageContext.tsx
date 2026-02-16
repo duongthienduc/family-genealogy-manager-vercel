@@ -42,6 +42,8 @@ const translations = {
     'btn.removePhoto': 'Xóa ảnh',
     'btn.view': 'Xem',
     'btn.create': 'Tạo người dùng',
+    'btn.changePassword': 'Đổi mật khẩu',
+    'btn.reset': 'Đặt lại',
     
     'admin.users': 'Quản lý Người dùng',
     'admin.manageUsers': 'Quản lý Tài khoản Hệ thống',
@@ -49,6 +51,7 @@ const translations = {
     'admin.role': 'Vai trò',
     'admin.confirmDelete': 'Xóa người dùng này?',
     'admin.you': 'Bạn',
+    'admin.resetTitle': 'Đặt lại Mật khẩu',
     
     'stats.totalMembers': 'Tổng thành viên',
     'stats.living': 'Đang sống',
@@ -108,11 +111,13 @@ const translations = {
     'form.deleteConfirmTitle': 'Xác nhận xóa',
     'form.deleteConfirm': 'Bạn có chắc muốn xóa thành viên này? Hành động này không thể hoàn tác.',
     'form.fileSizeError': 'Kích thước ảnh quá lớn. Vui lòng chọn ảnh dưới 5MB.',
+    'form.newPassword': 'Mật khẩu mới',
 
     'toast.saveSuccess': 'Đã lưu thành công!',
     'toast.saveError': 'Lỗi khi lưu.',
     'toast.deleteSuccess': 'Đã xóa thành công!',
     'toast.deleteError': 'Lỗi khi xóa.',
+    'toast.passwordChanged': 'Đã cập nhật mật khẩu!',
 
     'tree.scrollZoom': 'Cuộn để phóng to • Kéo để di chuyển • Nhấn +/- để mở rộng'
   },
@@ -149,6 +154,8 @@ const translations = {
     'btn.removePhoto': 'Remove Photo',
     'btn.view': 'View',
     'btn.create': 'Create User',
+    'btn.changePassword': 'Change Password',
+    'btn.reset': 'Reset',
 
     'admin.users': 'Manage Users',
     'admin.manageUsers': 'System User Management',
@@ -156,6 +163,7 @@ const translations = {
     'admin.role': 'Role',
     'admin.confirmDelete': 'Delete this user?',
     'admin.you': 'You',
+    'admin.resetTitle': 'Reset Password',
 
     'stats.totalMembers': 'Total Members',
     'stats.living': 'Living',
@@ -215,11 +223,13 @@ const translations = {
     'form.deleteConfirmTitle': 'Confirm Delete',
     'form.deleteConfirm': 'Are you sure you want to delete this member? This cannot be undone.',
     'form.fileSizeError': 'File is too large. Max 5MB.',
+    'form.newPassword': 'New Password',
 
     'toast.saveSuccess': 'Saved successfully!',
     'toast.saveError': 'Error saving member.',
     'toast.deleteSuccess': 'Deleted successfully!',
     'toast.deleteError': 'Error deleting member.',
+    'toast.passwordChanged': 'Password updated successfully!',
 
     'tree.scrollZoom': 'Scroll to zoom • Drag to pan • Click +/- to expand'
   }

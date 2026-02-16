@@ -19,7 +19,7 @@ export const verifySession = async (token: string): Promise<boolean> => {
 export const getUserFromSession = async (token: string) => {
     try {
         const { rows } = await pool.query(`
-            SELECT u.username, u.role 
+            SELECT u.id, u.username, u.role 
             FROM auth_sessions s
             JOIN auth_users u ON s.user_id = u.id
             WHERE s.token = $1 AND s.expires_at > NOW()

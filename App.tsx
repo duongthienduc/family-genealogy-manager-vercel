@@ -8,9 +8,10 @@ import Modal from './components/Modal';
 import MemberForm from './components/MemberForm';
 import MemberDetail from './components/MemberDetail';
 import UserManagement from './components/admin/UserManagement';
+import ChangePasswordModal from './components/ChangePasswordModal';
 import Button from './components/Button';
 import Input from './components/Input';
-import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, Users as UsersIcon } from 'lucide-react';
+import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, Users as UsersIcon, Key } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { Toast, ToastMessage, ToastType } from './components/Toast';
 import { formatName, normalizeSearchText } from './utils/textUtils';
@@ -21,6 +22,7 @@ const App: React.FC = () => {
   const [view, setView] = useState<'tree' | 'table' | 'dashboard'>('tree');
   const [userRole, setUserRole] = useState<Role | null>(null);
   const [currentUsername, setCurrentUsername] = useState<string>('');
+  const [currentUserId, setCurrentUserId] = useState<string>('');
   
   // Login State
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -38,6 +40,7 @@ const App: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isUserMgmtOpen, setIsUserMgmtOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
   // Action Loading States
@@ -86,12 +89,13 @@ const App: React.FC = () => {
     setLoading(false);
   };
 
-  const verifyStoredToken = async (token: string, storedRole: Role, storedUsername: string) => {
+  const verifyStoredToken = async (token: string, storedRole: Role, storedUsername: string, storedUserId: string) => {
       await familyService.verifyToken(token);
       // Auto-run migrations on re-auth from token as well
       familyService.runMigrations(); 
       setUserRole(storedRole);
       setCurrentUsername(storedUsername);
+      setCurrentUserId(storedUserId);
   };
 
   useEffect(() => {
@@ -103,9 +107,10 @@ const App: React.FC = () => {
     if ((storedRole as any) === 'USER') storedRole = Role.READ_ONLY;
 
     const storedUser = localStorage.getItem('auth_user') || sessionStorage.getItem('auth_user') || '';
+    const storedUserId = localStorage.getItem('auth_user_id') || sessionStorage.getItem('auth_user_id') || '';
 
     if (storedToken) {
-        verifyStoredToken(storedToken, storedRole || Role.READ_ONLY, storedUser);
+        verifyStoredToken(storedToken, storedRole || Role.READ_ONLY, storedUser, storedUserId);
     }
   }, []);
 
@@ -134,18 +139,20 @@ const App: React.FC = () => {
           const result = await familyService.login(password, username);
           
           if (result) {
-              const { token, role, username: resUsername } = result;
+              const { token, role, username: resUsername, userId } = result;
               
               // Save token based on 'Remember Me' preference
               const storage = rememberMe ? localStorage : sessionStorage;
               storage.setItem('auth_token', token);
               storage.setItem('auth_role', role);
               storage.setItem('auth_user', resUsername);
+              storage.setItem('auth_user_id', userId);
 
               // Trigger migrations automatically on login
               await familyService.runMigrations();
               setUserRole(role);
               setCurrentUsername(resUsername);
+              setCurrentUserId(userId);
           } else {
               setLoginError(t('login.error'));
           }
@@ -159,6 +166,7 @@ const App: React.FC = () => {
   const handleLogout = () => {
     setUserRole(null);
     setCurrentUsername('');
+    setCurrentUserId('');
     setIsLoginModalOpen(false);
     setUsername('');
     setPassword('');
@@ -169,9 +177,11 @@ const App: React.FC = () => {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_role');
     localStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_user_id');
     sessionStorage.removeItem('auth_token');
     sessionStorage.removeItem('auth_role');
     sessionStorage.removeItem('auth_user');
+    sessionStorage.removeItem('auth_user_id');
   };
 
   const handleSaveMember = async (data: FamilyMember) => {
@@ -376,10 +386,15 @@ const App: React.FC = () => {
 
              {/* Admin: User Management */}
              {isAdmin && (
-                 <Button size="sm" variant="secondary" onClick={() => setIsUserMgmtOpen(true)} className="hidden sm:flex">
-                     <UsersIcon size={16} className="mr-1" /> {t('admin.users')}
+                 <Button size="sm" variant="secondary" onClick={() => setIsUserMgmtOpen(true)} className="hidden sm:flex" title={t('admin.users')}>
+                     <UsersIcon size={16} />
                  </Button>
              )}
+
+             {/* Change Password (for self) */}
+             <Button size="sm" variant="secondary" onClick={() => setIsChangePasswordOpen(true)} className="hidden sm:flex" title={t('btn.changePassword')}>
+                 <Key size={16} />
+             </Button>
 
              {/* Add Member: Admin or Editor */}
              {canEdit && (
@@ -482,6 +497,16 @@ const App: React.FC = () => {
       >
          <UserManagement currentUser={currentUsername} />
       </Modal>
+
+      {/* Change Password Modal (Self) */}
+      <ChangePasswordModal
+         isOpen={isChangePasswordOpen}
+         onClose={() => setIsChangePasswordOpen(false)}
+         userId={currentUserId}
+         username={currentUsername}
+         isSelf={true}
+         onSuccess={() => addToast(t('toast.passwordChanged'), 'success')}
+      />
 
     </div>
   );

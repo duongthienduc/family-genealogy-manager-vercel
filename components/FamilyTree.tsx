@@ -4,7 +4,7 @@ import { FamilyMember, Gender } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatName, normalizeSearchText } from '../utils/textUtils';
 import { getThumbnailUrl } from '../utils/imageUtils';
-import { Minus, Plus, Maximize, RotateCcw } from 'lucide-react';
+import { Minus, Plus, RotateCcw } from 'lucide-react';
 
 interface FamilyTreeProps {
   members: FamilyMember[];
@@ -136,8 +136,8 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     svg.call(zoom);
 
     // Tree Layout Configuration
-    const cardHeight = 110; 
-    const minCardWidth = 160; 
+    const cardHeight = 130; 
+    const minCardWidth = 180; 
     const spouseGap = 50; 
 
     // --- Dynamic Width Calculation ---
@@ -149,12 +149,12 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         
         const mainName = getName(d.data);
         const mainTextWidth = ctx ? ctx.measureText(mainName).width : mainName.length * 8;
-        d.mainWidth = Math.max(minCardWidth, Math.ceil(mainTextWidth + 40)); 
+        d.mainWidth = Math.max(minCardWidth, Math.ceil(mainTextWidth + 60)); 
         
         if (d.data.spouse) {
             const spouseName = getName(d.data.spouse);
             const spouseTextWidth = ctx ? ctx.measureText(spouseName).width : spouseName.length * 8;
-            d.spouseWidth = Math.max(minCardWidth, Math.ceil(spouseTextWidth + 40));
+            d.spouseWidth = Math.max(minCardWidth, Math.ceil(spouseTextWidth + 60));
         }
 
         d.leftDimension = d.mainWidth / 2;
@@ -162,7 +162,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     });
 
     const treeLayout = d3Any.tree()
-        .nodeSize([1, 180]) 
+        .nodeSize([1, 220]) 
         .separation((a: any, b: any) => {
             const gap = 20;
             const extra = a.parent === b.parent ? 0 : 40; 
@@ -312,7 +312,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
           .attr("y", 0) 
           .attr("width", (d: any) => getWidth(d))
           .attr("height", cardHeight)
-          .attr("rx", 16) // More rounded
+          .attr("rx", 20) // More rounded
           .attr("class", isSpouse ? "spouse-bg" : "node-bg")
           .attr("stroke-width", 1)
           .attr("fill", (d: any) => {
@@ -331,7 +331,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
           .attr("filter", isDarkMode ? "" : "drop-shadow(0px 4px 6px rgba(0,0,0,0.05))");
 
         const avatarRadius = 28; 
-        const avatarCenterY = 32; 
+        const avatarCenterY = 42; 
 
         // Avatar Circle
         const avatarGroup = group.append("g");
@@ -404,7 +404,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         // Name
         group.append("text")
           .attr("x", 0)
-          .attr("y", avatarCenterY + avatarRadius + 22)
+          .attr("y", avatarCenterY + avatarRadius + 24)
           .attr("text-anchor", "middle")
           .attr("font-size", "13px")
           .attr("font-weight", "600")
@@ -419,7 +419,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         // Dates
         group.append("text")
           .attr("x", 0)
-          .attr("y", avatarCenterY + avatarRadius + 38)
+          .attr("y", avatarCenterY + avatarRadius + 42)
           .attr("text-anchor", "middle")
           .attr("font-size", "10px")
           .attr("fill", isDarkMode ? "#94a3b8" : "#64748b")

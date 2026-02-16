@@ -24,6 +24,8 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
     return m ? formatName(m.firstName, m.lastName, language) : t('form.unknown');
   };
 
+  const hasParents = member.fatherId || member.motherId;
+
   return (
     <div className="space-y-6">
       {/* Header Info */}
@@ -75,15 +77,18 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
 
       {/* Relationships */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-slate-100 dark:border-slate-800">
-        <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-lg">
-          <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
-            <User size={18} /> {t('detail.parents')}
-          </h4>
-          <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
-            <li><span className="text-slate-500">{t('detail.father')}:</span> {getMemberName(member.fatherId)}</li>
-            <li><span className="text-slate-500">{t('detail.mother')}:</span> {getMemberName(member.motherId)}</li>
-          </ul>
-        </div>
+        {hasParents && (
+          <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-lg">
+            <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
+              <User size={18} /> {t('detail.parents')}
+            </h4>
+            <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
+              <li><span className="text-slate-500">{t('detail.father')}:</span> {getMemberName(member.fatherId)}</li>
+              <li><span className="text-slate-500">{t('detail.mother')}:</span> {getMemberName(member.motherId)}</li>
+            </ul>
+          </div>
+        )}
+        
         <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-lg">
           <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
             <Users size={18} /> {t('detail.spouses')}
@@ -96,6 +101,7 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
             </ul>
           ) : <span className="text-sm text-slate-400">{t('detail.noSpouses')}</span>}
         </div>
+        
         <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-lg">
           <h4 className="font-semibold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
             <Users size={18} /> {t('detail.children')}

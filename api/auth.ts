@@ -62,6 +62,7 @@ export default async function handler(req: any, res: any) {
             success: true, 
             token,
             user: {
+                id: user.id,
                 username: user.username,
                 role: user.role
             }

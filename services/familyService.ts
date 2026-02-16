@@ -11,6 +11,7 @@ interface LoginResponse {
     token: string;
     role: Role;
     username: string;
+    userId: string;
 }
 
 export const login = async (password: string, username: string = 'admin'): Promise<LoginResponse | null> => {
@@ -34,7 +35,8 @@ export const login = async (password: string, username: string = 'admin'): Promi
                 return {
                     token: data.token,
                     role: role || Role.READ_ONLY,
-                    username: data.user?.username
+                    username: data.user?.username,
+                    userId: data.user?.id
                 };
             }
         }
@@ -86,6 +88,22 @@ export const deleteUser = async (id: string): Promise<void> => {
     if (!response.ok) {
          const err = await response.json();
          throw new Error(err.error || 'Failed to delete user');
+    }
+};
+
+export const changePassword = async (id: string, password: string): Promise<void> => {
+    const response = await fetch('/api/users', {
+        method: 'PUT',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminToken}` 
+        },
+        body: JSON.stringify({ id, password })
+    });
+    
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to change password');
     }
 };
 
