@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            vendor: ['react', 'react-dom', 'recharts', 'd3', 'lucide-react', 'bcryptjs', '@google/genai'],
+            vendor: ['react', 'react-dom', 'recharts', 'd3', 'lucide-react', 'bcryptjs', '@google/genai', 'lunar-javascript'],
           },
         },
       },
