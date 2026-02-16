@@ -18,7 +18,7 @@ import { Toast, ToastMessage } from './components/ui/Toast';
 import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
-  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2
+  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, UserPlus
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -340,13 +340,6 @@ const App: React.FC = () => {
                     />
                 </div>
 
-                {/* Add Button */}
-                {isAdmin && (
-                    <Button size="sm" onClick={() => setIsAdding(true)} className="hidden sm:flex">
-                        <Plus size={16} className="mr-1" /> <span className="hidden lg:inline">{t('btn.addMember')}</span>
-                    </Button>
-                )}
-
                  {/* Export Button */}
                  <Button variant="ghost" size="sm" onClick={familyService.exportData} title={t('btn.export')} className="hidden sm:flex">
                     <Download size={18} />
@@ -473,7 +466,7 @@ const App: React.FC = () => {
       {/* Main Content */}
       <main className="flex-1 overflow-hidden relative">
         <div className="h-full overflow-y-auto p-4 md:p-6 scroll-smooth">
-           <div className="max-w-7xl mx-auto h-full">
+           <div className="max-w-7xl mx-auto h-full pb-20 md:pb-0">
                {view === 'tree' && (
                    <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
                        <FamilyTree 
@@ -510,6 +503,20 @@ const App: React.FC = () => {
                )}
            </div>
         </div>
+        
+        {/* Floating Action Button for Add Member */}
+        {isAdmin && (
+            <button
+                onClick={() => setIsAdding(true)}
+                className="fixed bottom-6 right-6 z-40 p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-blue-600/30 transition-all duration-300 transform hover:scale-110 flex items-center justify-center group"
+                title={t('btn.addMember')}
+            >
+                <Plus size={28} />
+                <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-2 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold">
+                    {t('btn.addMember')}
+                </span>
+            </button>
+        )}
       </main>
 
       {/* Member Detail Modal */}
