@@ -20,7 +20,7 @@ import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
   LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, Calendar as CalendarIcon,
-  Settings, ChevronDown
+  Settings, ChevronDown, Table as TableIcon
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -39,7 +39,10 @@ const App: React.FC = () => {
   });
   
   // UI State
-  const [view, setView] = useState<'tree' | 'table' | 'stats' | 'calendar' | 'users'>('tree');
+  // Combined 'tree' and 'table' into 'genealogy' view
+  const [view, setView] = useState<'genealogy' | 'stats' | 'calendar' | 'users'>('genealogy');
+  const [displayMode, setDisplayMode] = useState<'tree' | 'table'>('tree');
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
@@ -160,7 +163,7 @@ const App: React.FC = () => {
     setToken('');
     setCurrentUser(null);
     setMembers([]);
-    setView('tree');
+    setView('genealogy');
     localStorage.removeItem('family_tree_token');
   };
 
@@ -283,23 +286,15 @@ const App: React.FC = () => {
                 {/* Desktop Nav */}
                 <nav className="hidden md:flex items-center gap-1">
                     <Button 
-                        variant={view === 'tree' ? 'primary' : 'ghost'} 
+                        variant={view === 'genealogy' ? 'primary' : 'ghost'} 
                         size="sm" 
-                        onClick={() => setView('tree')}
-                        className={view === 'tree' ? '' : 'text-slate-600 dark:text-slate-400'}
+                        onClick={() => setView('genealogy')}
+                        className={view === 'genealogy' ? '' : 'text-slate-600 dark:text-slate-400'}
                     >
-                        <Network size={16} className="mr-2" /> {t('nav.tree')}
-                    </Button>
-                    <Button 
-                        variant={view === 'table' ? 'primary' : 'ghost'} 
-                        size="sm" 
-                        onClick={() => setView('table')}
-                        className={view === 'table' ? '' : 'text-slate-600 dark:text-slate-400'}
-                    >
-                        <List size={16} className="mr-2" /> {t('nav.table')}
+                        <Network size={16} className="mr-2" /> {t('nav.genealogy')}
                     </Button>
                     
-                    {/* Admin Dropdown - Hover Supported */}
+                    {/* Utilities Dropdown (was Admin) */}
                     <div 
                         className="relative"
                         onMouseEnter={() => setIsAdminMenuOpen(true)}
@@ -314,7 +309,7 @@ const App: React.FC = () => {
                             onClick={() => setIsAdminMenuOpen(!isAdminMenuOpen)}
                         >
                             <Settings size={16} className="mr-1" />
-                            {t('nav.administration')}
+                            {t('nav.utilities')}
                             <ChevronDown size={14} className={`ml-0.5 transition-transform ${isAdminMenuOpen ? 'rotate-180' : ''}`} />
                         </button>
 
@@ -452,22 +447,15 @@ const App: React.FC = () => {
               <div className="w-64 h-full bg-white dark:bg-slate-900 p-4 shadow-xl animate-in slide-in-from-left duration-200" onClick={e => e.stopPropagation()}>
                   <div className="flex flex-col gap-2 mt-4">
                     <Button 
-                        variant={view === 'tree' ? 'primary' : 'ghost'} 
+                        variant={view === 'genealogy' ? 'primary' : 'ghost'} 
                         className="justify-start"
-                        onClick={() => { setView('tree'); setSidebarOpen(false); }}
+                        onClick={() => { setView('genealogy'); setSidebarOpen(false); }}
                     >
-                        <Network size={16} className="mr-2" /> {t('nav.tree')}
-                    </Button>
-                    <Button 
-                        variant={view === 'table' ? 'primary' : 'ghost'} 
-                        className="justify-start"
-                        onClick={() => { setView('table'); setSidebarOpen(false); }}
-                    >
-                        <List size={16} className="mr-2" /> {t('nav.table')}
+                        <Network size={16} className="mr-2" /> {t('nav.genealogy')}
                     </Button>
                     
                     <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
-                    <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.administration')}</div>
+                    <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.utilities')}</div>
 
                     <Button 
                         variant={view === 'stats' ? 'primary' : 'ghost'} 
@@ -507,26 +495,28 @@ const App: React.FC = () => {
       <main className="flex-1 overflow-hidden relative">
         <div className="h-full overflow-y-auto p-4 md:p-6 scroll-smooth">
            <div className="max-w-7xl mx-auto h-full pb-20 md:pb-0">
-               {view === 'tree' && (
-                   <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                       <FamilyTree 
+               {view === 'genealogy' && (
+                  <>
+                     {displayMode === 'tree' ? (
+                       <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                           <FamilyTree 
+                              members={members} 
+                              onMemberClick={handleMemberClick}
+                              searchTerm={searchTerm}
+                              isDarkMode={isDarkMode}
+                           />
+                       </div>
+                     ) : (
+                       <MemberTable 
                           members={members} 
                           onMemberClick={handleMemberClick}
+                          onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
+                          onDelete={handleDeleteMember}
+                          isAdmin={isAdmin}
                           searchTerm={searchTerm}
-                          isDarkMode={isDarkMode}
                        />
-                   </div>
-               )}
-               
-               {view === 'table' && (
-                   <MemberTable 
-                      members={members} 
-                      onMemberClick={handleMemberClick}
-                      onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
-                      onDelete={handleDeleteMember}
-                      isAdmin={isAdmin}
-                      searchTerm={searchTerm}
-                   />
+                     )}
+                  </>
                )}
                
                {view === 'stats' && (
@@ -548,19 +538,36 @@ const App: React.FC = () => {
            </div>
         </div>
         
-        {/* Floating Action Button for Add Member */}
-        {isAdmin && view !== 'calendar' && (
-            <button
-                onClick={() => setIsAdding(true)}
-                className="fixed bottom-6 right-6 z-40 p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-blue-600/30 transition-all duration-300 transform hover:scale-110 flex items-center justify-center group"
-                title={t('btn.addMember')}
-            >
-                <Plus size={28} />
-                <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-2 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold">
-                    {t('btn.addMember')}
-                </span>
-            </button>
-        )}
+        {/* Floating Action Buttons */}
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col gap-3 items-end">
+             {/* View Switcher - Visible in Genealogy View */}
+             {view === 'genealogy' && (
+                <button
+                    onClick={() => setDisplayMode(prev => prev === 'tree' ? 'table' : 'tree')}
+                    className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
+                    title={displayMode === 'tree' ? t('btn.switchToTable') : t('btn.switchToTree')}
+                >
+                    {displayMode === 'tree' ? <List size={24} /> : <Network size={24} />}
+                    <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
+                        {displayMode === 'tree' ? t('nav.table') : t('nav.tree')}
+                    </span>
+                </button>
+             )}
+
+             {/* Add Member - Visible to Admin */}
+             {isAdmin && view !== 'calendar' && (
+                <button
+                    onClick={() => setIsAdding(true)}
+                    className="p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-blue-600/30 transition-all duration-300 transform hover:scale-110 flex items-center justify-center group"
+                    title={t('btn.addMember')}
+                >
+                    <Plus size={28} />
+                    <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-2 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold">
+                        {t('btn.addMember')}
+                    </span>
+                </button>
+             )}
+        </div>
       </main>
 
       {/* Member Detail Modal */}
