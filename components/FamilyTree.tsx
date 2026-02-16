@@ -14,7 +14,7 @@ interface FamilyTreeProps {
 const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchTerm, isDarkMode }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 }); // Init 0 to trigger update
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const { t, language } = useLanguage();
 
@@ -37,7 +37,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
   }, []);
 
   useEffect(() => {
-    if (!svgRef.current || members.length === 0) return;
+    if (!svgRef.current || members.length === 0 || dimensions.width === 0) return;
 
     // 1. Prepare Data
     const data = JSON.parse(JSON.stringify(members)) as (FamilyMember & { spouse?: any, children?: any[], _children?: any[] })[];
@@ -96,7 +96,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
     const d3Any = d3 as any;
     const root = d3Any.hierarchy(rootData);
-    const { width } = dimensions;
+    const { width, height } = dimensions;
     
     const svg = d3Any.select(svgRef.current);
     
@@ -115,11 +115,22 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     }
 
     // Tree Layout
-    // INCREASED NODE SIZE to prevent overlap
-    // Added separation logic: Cousins are separated more (1.3) than siblings (1.1)
+    // Adjusted nodeSize to accommodate potential spouse nodes
+    const cardWidth = 200;
+    const cardHeight = 70;
+    const spouseGap = 20;
+
     const treeLayout = d3Any.tree()
-        .nodeSize([300, 220])
-        .separation((a: any, b: any) => a.parent === b.parent ? 1.1 : 1.3);
+        .nodeSize([300, 220]) // Base size
+        .separation((a: any, b: any) => {
+            let sep = 1;
+            // If the left node (a) has a spouse, we need significantly more space
+            if (a.data.spouse) sep += 0.8; 
+            // Also if b has a spouse, might need a bit more clearance depending on tree structure
+            // Extra gap between cousins/different parents
+            if (a.parent !== b.parent) sep += 0.5;
+            return sep;
+        });
     
     treeLayout(root);
 
@@ -130,11 +141,18 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     let maxY = -Infinity;
 
     root.each((d: any) => {
+        // We need to account for spouse width in the bounding box
+        const nodeRight = d.x + (d.data.spouse ? cardWidth + spouseGap : 0);
+        
         if (d.x < minX) minX = d.x;
-        if (d.x > maxX) maxX = d.x;
+        if (nodeRight > maxX) maxX = nodeRight;
         if (d.y < minY) minY = d.y;
         if (d.y > maxY) maxY = d.y;
     });
+
+    // Add card width to bounds
+    minX -= cardWidth / 2;
+    maxX += cardWidth / 2;
 
     const treeWidth = maxX - minX;
     
@@ -144,16 +162,18 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     const isMatch = (d: any) => {
         if (!searchTerm) return true;
         const name = formatName(d.data.firstName, d.data.lastName, language).toLowerCase();
-        return name.includes(searchTerm.toLowerCase());
+        let match = name.includes(searchTerm.toLowerCase());
+        if (!match && d.data.spouse) {
+             const spouseName = formatName(d.data.spouse.firstName, d.data.spouse.lastName, language).toLowerCase();
+             match = spouseName.includes(searchTerm.toLowerCase());
+        }
+        return match;
     };
 
     // --- Links ---
     const links = g.selectAll(".link")
       .data(root.links(), (d: any) => `${d.source.data.id}-${d.target.data.id}`);
 
-    // Fix: When entering, we want the link to start at the source position (collapsed)
-    // d3.linkVertical x/y accessors receive the NODE, not the link.
-    // So we override target() to return source node, creating a zero-length path at source.
     links.enter().append("path")
       .attr("class", "link")
       .attr("fill", "none")
@@ -161,7 +181,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .attr("stroke-width", 2)
       .attr("d", d3Any.linkVertical()
           .source((d: any) => d.source)
-          .target((d: any) => d.source) // Start and end at source
+          .target((d: any) => d.source) 
           .x((d: any) => d.x)
           .y((d: any) => d.y)
       )
@@ -194,72 +214,116 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .attr("class", "node")
       .attr("transform", (d: any) => `translate(${d.x},${d.y - 20})`)
       .style("opacity", 0)
-      .style("cursor", "pointer")
-      .on("click", (event: any, d: any) => {
-          if ((event.target as Element).classList.contains('toggle-btn')) {
-              event.stopPropagation();
-              toggleCollapse(d.data.id);
-          } else {
-              onMemberClick(d.data);
-          }
-      });
+      .style("cursor", "pointer");
 
-    const cardWidth = 200; // Increased width slightly
-    const cardHeight = 70;
+    // --- Helper to draw a Member Card ---
+    const appendMemberCard = (selection: any, isSpouse = false) => {
+        const xOffset = isSpouse ? (cardWidth/2 + spouseGap + cardWidth/2) : 0;
+        
+        const group = selection.append("g")
+             .attr("transform", `translate(${xOffset}, 0)`)
+             .on("click", (event: any, d: any) => {
+                  event.stopPropagation();
+                  // Check if clicking toggle button
+                  if ((event.target as Element).classList.contains('toggle-btn')) {
+                      toggleCollapse(d.data.id);
+                      return;
+                  }
+                  
+                  const member = isSpouse ? d.data.spouse : d.data;
+                  if (member) onMemberClick(member);
+             });
 
-    // Background Rect
-    nodeEnter.append("rect")
-      .attr("x", -cardWidth / 2)
-      .attr("y", -cardHeight / 2)
-      .attr("width", cardWidth)
-      .attr("height", cardHeight)
-      .attr("rx", 8)
-      .attr("class", "node-bg")
-      .attr("stroke-width", 2);
+        // Background Rect
+        group.append("rect")
+          .attr("x", -cardWidth / 2)
+          .attr("y", -cardHeight / 2)
+          .attr("width", cardWidth)
+          .attr("height", cardHeight)
+          .attr("rx", 8)
+          .attr("class", isSpouse ? "spouse-bg" : "node-bg")
+          .attr("stroke-width", 2);
 
-    // Photo Circle
-    nodeEnter.append("circle")
-        .attr("cx", -cardWidth/2 + 35)
-        .attr("cy", 0)
-        .attr("r", 20)
-        .attr("fill", isDarkMode ? "#334155" : "#e2e8f0");
-    
-    // Initial Letter
-    nodeEnter.append("text")
-        .attr("x", -cardWidth/2 + 35)
-        .attr("y", 6)
-        .attr("text-anchor", "middle")
-        .attr("font-size", "14px")
-        .attr("fill", "#64748b")
-        .text((d: any) => d.data.firstName[0]);
+        // Photo Circle
+        group.append("circle")
+            .attr("cx", -cardWidth/2 + 35)
+            .attr("cy", 0)
+            .attr("r", 20)
+            .attr("class", "photo-bg")
+            .attr("fill", isDarkMode ? "#334155" : "#e2e8f0");
+        
+        // Initial Letter
+        group.append("text")
+            .attr("x", -cardWidth/2 + 35)
+            .attr("y", 6)
+            .attr("text-anchor", "middle")
+            .attr("font-size", "14px")
+            .attr("fill", "#64748b")
+            .text((d: any) => {
+                const mem = isSpouse ? d.data.spouse : d.data;
+                return mem?.firstName?.[0] || '?';
+            });
+        
+        // Photo Image (if exists)
+        // Note: D3 image handling is tricky with dynamic data if not careful, keeping it simple for now
+        // If we wanted images, we'd add an image element here if photoUrl exists.
 
-    // Name
-    nodeEnter.append("text")
-      .attr("x", -cardWidth / 2 + 70)
-      .attr("y", -5)
-      .attr("text-anchor", "start")
-      .attr("font-size", "14px")
-      .attr("font-weight", "bold")
-      .attr("class", "node-name")
-      .text((d: any) => {
-          const name = formatName(d.data.firstName, d.data.lastName, language);
-          return name.length > 18 ? name.substring(0, 16) + "..." : name;
-      });
+        // Name
+        group.append("text")
+          .attr("x", -cardWidth / 2 + 70)
+          .attr("y", -5)
+          .attr("text-anchor", "start")
+          .attr("font-size", "14px")
+          .attr("font-weight", "bold")
+          .attr("class", "node-name")
+          .text((d: any) => {
+              const mem = isSpouse ? d.data.spouse : d.data;
+              const name = formatName(mem?.firstName, mem?.lastName, language);
+              return name.length > 18 ? name.substring(0, 16) + "..." : name;
+          });
 
-    // Dates
-    nodeEnter.append("text")
-      .attr("x", -cardWidth / 2 + 70)
-      .attr("y", 15)
-      .attr("text-anchor", "start")
-      .attr("font-size", "11px")
-      .attr("class", "node-date")
-      .text((d: any) => {
-        const b = d.data.birthDate ? new Date(d.data.birthDate).getFullYear() : '?';
-        const d_date = d.data.isAlive ? '' : (d.data.deathDate ? ` - ${new Date(d.data.deathDate).getFullYear()}` : ' - ?');
-        return `${b}${d_date}`;
-      });
-      
-    // Collapse/Expand Button (Circle)
+        // Dates
+        group.append("text")
+          .attr("x", -cardWidth / 2 + 70)
+          .attr("y", 15)
+          .attr("text-anchor", "start")
+          .attr("font-size", "11px")
+          .attr("class", "node-date")
+          .text((d: any) => {
+            const mem = isSpouse ? d.data.spouse : d.data;
+            if (!mem) return "";
+            const b = mem.birthDate ? new Date(mem.birthDate).getFullYear() : '?';
+            const d_date = mem.isAlive ? '' : (mem.deathDate ? ` - ${new Date(mem.deathDate).getFullYear()}` : ' - ?');
+            return `${b}${d_date}`;
+          });
+
+        return group;
+    };
+
+    // Draw Main Member
+    appendMemberCard(nodeEnter, false);
+
+    // Draw Spouse (if exists)
+    // We filter which nodes have spouses inside the D3 selection logic effectively by checking data
+    nodeEnter.each(function(d: any) {
+        if (d.data.spouse) {
+            const el = d3Any.select(this);
+            
+            // Connection Line
+            el.append("line")
+                .attr("x1", cardWidth/2)
+                .attr("y1", 0)
+                .attr("x2", cardWidth/2 + spouseGap)
+                .attr("y2", 0)
+                .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
+                .attr("stroke-width", 2);
+
+            // Spouse Card
+            appendMemberCard(el, true);
+        }
+    });
+
+    // Collapse/Expand Button (Circle) - Attached to Main Node Center Bottom
     const toggleBtn = nodeEnter.append("g")
         .attr("class", "toggle-group")
         .attr("transform", `translate(0, ${cardHeight/2 + 8})`)
@@ -286,38 +350,42 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
     const nodeUpdate = nodeEnter.merge(nodes);
 
-    // Styling Update function for both static and dynamic visual changes
+    // Styling Update function
     nodeUpdate.each(function(d: any) {
         const el = d3Any.select(this);
         const match = isMatch(d);
         
-        // Match Opacity
         el.style("opacity", match || !searchTerm ? 1 : 0.3);
 
-        // Background Color & Stroke
-        const rect = el.select("rect.node-bg");
-        if (isDarkMode) {
-             rect.attr("fill", "#1e293b") // Slate 800
-                 .attr("stroke", match && searchTerm ? "#fbbf24" : (d.data.gender === Gender.MALE ? '#334155' : '#334155')); // Amber highlight or Slate 700
-        } else {
-             rect.attr("fill", d.data.gender === Gender.MALE ? '#eff6ff' : '#fdf2f8')
-                 .attr("stroke", match && searchTerm ? "#fbbf24" : (d.data.gender === Gender.MALE ? '#bfdbfe' : '#fbcfe8'));
-        }
-        
-        // Text Colors
-        el.select("text.node-name")
-            .attr("fill", isDarkMode ? "#f1f5f9" : "#1e293b")
-            .text(() => {
-                const name = formatName(d.data.firstName, d.data.lastName, language);
-                return name.length > 18 ? name.substring(0, 16) + "..." : name;
-            });
+        const updateCardStyle = (bgClass: string, member: FamilyMember) => {
+             const rect = el.select(`rect.${bgClass}`);
+             if (isDarkMode) {
+                 rect.attr("fill", "#1e293b") 
+                     .attr("stroke", match && searchTerm ? "#fbbf24" : (member.gender === Gender.MALE ? '#334155' : '#334155')); 
+             } else {
+                 rect.attr("fill", member.gender === Gender.MALE ? '#eff6ff' : '#fdf2f8')
+                     .attr("stroke", match && searchTerm ? "#fbbf24" : (member.gender === Gender.MALE ? '#bfdbfe' : '#fbcfe8'));
+             }
+        };
 
-        el.select("text.node-date").attr("fill", isDarkMode ? "#94a3b8" : "#64748b");
+        // Update Main
+        updateCardStyle("node-bg", d.data);
+        
+        // Update Spouse
+        if (d.data.spouse) {
+            updateCardStyle("spouse-bg", d.data.spouse);
+        }
+
+        // Text Colors
+        el.selectAll("text.node-name").attr("fill", isDarkMode ? "#f1f5f9" : "#1e293b");
+        el.selectAll("text.node-date").attr("fill", isDarkMode ? "#94a3b8" : "#64748b");
         
         // Toggle Button
         const tBtn = el.select(".toggle-btn");
         tBtn.attr("fill", isDarkMode ? "#1e293b" : "#ffffff")
             .attr("stroke", isDarkMode ? "#475569" : "#94a3b8");
+        
+        el.select(".photo-bg").attr("fill", isDarkMode ? "#334155" : "#e2e8f0");
     });
 
     nodeUpdate.transition().duration(transitionDuration)
@@ -337,48 +405,15 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .style("opacity", 0)
       .remove();
 
-    // Spouse Logic
+    // Remove old spouse groups if they existed from previous version to clean up
     nodeUpdate.selectAll(".spouse-group").remove();
-
-    const spouseNodes = nodeUpdate.filter((d: any) => !!d.data.spouse);
-    
-    spouseNodes.append("line")
-        .attr("class", "spouse-group")
-        .attr("x1", 0)
-        .attr("y1", cardHeight/2)
-        .attr("x2", 0)
-        .attr("y2", cardHeight/2 + 15)
-        .attr("stroke", isDarkMode ? "#475569" : "#94a3b8");
-    
-    const spouseGroup = spouseNodes.append("g")
-        .attr("class", "spouse-group")
-        .attr("transform", `translate(0, ${cardHeight/2 + 25})`)
-        .on("click", (event: any, d: any) => {
-            event.stopPropagation();
-            if (d.data.spouse) onMemberClick(d.data.spouse);
-        });
-    
-    spouseGroup.append("rect")
-        .attr("x", -cardWidth / 2 + 20)
-        .attr("y", -10)
-        .attr("width", cardWidth - 40)
-        .attr("height", 26)
-        .attr("rx", 13)
-        .attr("fill", isDarkMode ? "#1e293b" : "#ffffff")
-        .attr("stroke", isDarkMode ? "#475569" : "#94a3b8");
-
-     spouseGroup.append("text")
-        .attr("x", 0)
-        .attr("y", 7)
-        .attr("text-anchor", "middle")
-        .attr("font-size", "11px")
-        .attr("fill", isDarkMode ? "#cbd5e1" : "#475569")
-        .text((d: any) => `❤️ ${formatName(d.data.spouse.firstName, d.data.spouse.lastName, language)}`);
 
     if (!svg.attr("data-centered")) {
          svg.attr("data-centered", "true");
          const zoom = d3Any.zoom().on("zoom", (event: any) => g.attr("transform", event.transform));
-         const scale = Math.min(0.9, width / (treeWidth + 100));
+         // Initial scale calculation might need adjustment based on new width
+         const scale = Math.min(0.8, width / (treeWidth + 100));
+         // Center X needs to account for the tree width which might be asymmetric now
          const centerX = (minX + maxX) / 2;
          svg.call(zoom.transform, d3Any.zoomIdentity.translate(width/2 - centerX * scale, 50).scale(scale));
     }
