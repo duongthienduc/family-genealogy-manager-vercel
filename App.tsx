@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { FamilyMember, Role, TreeStats } from './types';
 import * as familyService from './services/familyService';
 import FamilyTree from './components/FamilyTree';
@@ -9,9 +9,10 @@ import MemberForm from './components/MemberForm';
 import MemberDetail from './components/MemberDetail';
 import UserManagement from './components/admin/UserManagement';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import AccountModal from './components/AccountModal';
 import Button from './components/Button';
 import Input from './components/Input';
-import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, Users as UsersIcon, Key } from 'lucide-react';
+import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, Users as UsersIcon, Key, LogOut, User } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { Toast, ToastMessage, ToastType } from './components/Toast';
 import { formatName, normalizeSearchText } from './utils/textUtils';
@@ -41,7 +42,12 @@ const App: React.FC = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [isUserMgmtOpen, setIsUserMgmtOpen] = useState(false);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  // Menu State
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   
   // Action Loading States
   const [isSaving, setIsSaving] = useState(false);
@@ -66,6 +72,17 @@ const App: React.FC = () => {
       setIsDarkMode(false);
       document.documentElement.classList.remove('dark');
     }
+  }, []);
+
+  // Close User Menu on click outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const toggleTheme = () => {
@@ -391,11 +408,6 @@ const App: React.FC = () => {
                  </Button>
              )}
 
-             {/* Change Password (for self) */}
-             <Button size="sm" variant="secondary" onClick={() => setIsChangePasswordOpen(true)} className="hidden sm:flex" title={t('btn.changePassword')}>
-                 <Key size={16} />
-             </Button>
-
              {/* Add Member: Admin or Editor */}
              {canEdit && (
                 <Button size="sm" onClick={() => setIsAdding(true)}>
@@ -404,7 +416,51 @@ const App: React.FC = () => {
              )}
              
              <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
-             <button onClick={handleLogout} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">{t('btn.logout')}</button>
+             
+             {/* User Menu */}
+             <div className="relative" ref={userMenuRef}>
+                 <button 
+                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                    className="flex items-center gap-2 p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-800"
+                    title={t('menu.account')}
+                 >
+                     <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800">
+                         {currentUsername[0]?.toUpperCase()}
+                     </div>
+                 </button>
+
+                 {isUserMenuOpen && (
+                     <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-2 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-right">
+                         <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700 mb-1">
+                             <p className="text-xs text-slate-500 dark:text-slate-400">{t('menu.signedInAs')}</p>
+                             <p className="font-semibold text-slate-800 dark:text-white truncate" title={currentUsername}>{currentUsername}</p>
+                         </div>
+                         
+                         <button 
+                            onClick={() => { setIsUserMenuOpen(false); setIsAccountModalOpen(true); }}
+                            className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 transition-colors"
+                         >
+                             <User size={16} className="text-slate-400" /> {t('menu.viewAccount')}
+                         </button>
+                         
+                         <button 
+                            onClick={() => { setIsUserMenuOpen(false); setIsChangePasswordOpen(true); }}
+                            className="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 transition-colors"
+                         >
+                             <Key size={16} className="text-slate-400" /> {t('btn.changePassword')}
+                         </button>
+
+                         <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
+
+                         <button 
+                            onClick={() => { setIsUserMenuOpen(false); handleLogout(); }}
+                            className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 transition-colors"
+                         >
+                             <LogOut size={16} /> {t('btn.logout')}
+                         </button>
+                     </div>
+                 )}
+             </div>
           </div>
         </div>
       </header>
@@ -497,6 +553,15 @@ const App: React.FC = () => {
       >
          <UserManagement currentUser={currentUsername} />
       </Modal>
+
+      {/* Account Info Modal */}
+      <AccountModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+        username={currentUsername}
+        role={userRole || Role.READ_ONLY}
+        onChangePassword={() => setIsChangePasswordOpen(true)}
+      />
 
       {/* Change Password Modal (Self) */}
       <ChangePasswordModal

@@ -45,6 +45,10 @@ const translations = {
     'btn.changePassword': 'Đổi mật khẩu',
     'btn.reset': 'Đặt lại',
     
+    'menu.account': 'Tài khoản',
+    'menu.viewAccount': 'Thông tin tài khoản',
+    'menu.signedInAs': 'Đang đăng nhập',
+
     'admin.users': 'Quản lý Người dùng',
     'admin.manageUsers': 'Quản lý Tài khoản Hệ thống',
     'admin.createUser': 'Tạo tài khoản mới',
@@ -99,7 +103,7 @@ const translations = {
     'form.photo': 'Ảnh đại diện',
     'form.photoSuccess': 'Tải ảnh thành công',
     'form.photoError': 'Lỗi khi tải ảnh',
-    'form.living': 'Đang sống',
+    'form.deceasedCheck': 'Đã mất',
     'form.dob': 'Ngày sinh',
     'form.dod': 'Ngày mất',
     'form.father': 'Cha',
@@ -157,6 +161,10 @@ const translations = {
     'btn.changePassword': 'Change Password',
     'btn.reset': 'Reset',
 
+    'menu.account': 'Account',
+    'menu.viewAccount': 'Account Info',
+    'menu.signedInAs': 'Signed in as',
+
     'admin.users': 'Manage Users',
     'admin.manageUsers': 'System User Management',
     'admin.createUser': 'Create New User',
@@ -211,7 +219,7 @@ const translations = {
     'form.photo': 'Profile Photo',
     'form.photoSuccess': 'Photo uploaded successfully',
     'form.photoError': 'Error uploading file',
-    'form.living': 'Currently Living',
+    'form.deceasedCheck': 'Deceased',
     'form.dob': 'Date of Birth',
     'form.dod': 'Date of Death',
     'form.father': 'Father',

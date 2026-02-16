@@ -96,12 +96,12 @@ const MemberForm: React.FC<MemberFormProps> = ({
               <label className="flex items-center space-x-2 cursor-pointer">
                   <input 
                       type="checkbox" 
-                      checked={formData.isAlive} 
-                      onChange={e => handleChange('isAlive', e.target.checked)}
+                      checked={!formData.isAlive} 
+                      onChange={e => handleChange('isAlive', !e.target.checked)}
                       className="rounded text-primary focus:ring-primary h-4 w-4 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 disabled:opacity-50"
                       disabled={isLoading}
                   />
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('form.living')}</span>
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('form.deceasedCheck')}</span>
               </label>
           </div>
         </div>
