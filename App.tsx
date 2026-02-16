@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from './contexts/LanguageContext';
 import * as familyService from './services/familyService';
 import { FamilyMember, TreeStats, Role, User as UserType } from './types';
@@ -198,6 +198,10 @@ const App: React.FC = () => {
           addToast(t('toast.deleteError'), 'error');
       }
   };
+
+  const handleMemberClick = useCallback((m: FamilyMember) => {
+      setSelectedMember(m);
+  }, []);
 
   const isAdmin = currentUser?.role === Role.ADMIN || currentUser?.role === Role.EDITOR;
   const isSuperAdmin = currentUser?.role === Role.ADMIN;
@@ -474,7 +478,7 @@ const App: React.FC = () => {
                    <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
                        <FamilyTree 
                           members={members} 
-                          onMemberClick={(m) => setSelectedMember(m)}
+                          onMemberClick={handleMemberClick}
                           searchTerm={searchTerm}
                           isDarkMode={isDarkMode}
                        />
@@ -484,7 +488,7 @@ const App: React.FC = () => {
                {view === 'table' && (
                    <MemberTable 
                       members={members} 
-                      onMemberClick={(m) => setSelectedMember(m)}
+                      onMemberClick={handleMemberClick}
                       onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
                       onDelete={handleDeleteMember}
                       isAdmin={isAdmin}

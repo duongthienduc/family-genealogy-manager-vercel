@@ -124,6 +124,10 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     svg.selectAll("*").remove(); 
 
     const g = svg.append("g").attr("class", "main-group");
+    
+    // Immediately restore the previous transform state to the new 'g'
+    // so the tree doesn't jump visibly if this is a re-render.
+    g.attr("transform", zoomTransform.toString());
         
     const zoom = d3Any.zoom()
         .scaleExtent([0.1, 3])
@@ -514,8 +518,10 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         
         svg.call(zoom.transform, d3Any.zoomIdentity.translate(tX, tY).scale(scale));
     } else {
-        // Restore previous zoom if available (React state)
-        // Note: D3 handles its own internal state, so we just let D3 be unless we need to force reset
+        // We have already restored the previous visual transform with g.attr("transform", ...)
+        // The d3 zoom behavior (listeners) are already attached.
+        // If we want d3's internal state to match exactly without dispatching events,
+        // it usually works fine because d3 reads from the element's __zoom property which persists on svgRef.
     }
 
   }, [members, dimensions, collapsedIds, onMemberClick, searchTerm, isDarkMode, language]);
