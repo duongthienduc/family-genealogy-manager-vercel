@@ -220,7 +220,6 @@ const App: React.FC = () => {
             </Button>
             
             <div className="text-center">
-                 <p className="text-xs text-slate-400 mt-4">{t('login.demo')}</p>
                  <div className="flex justify-center gap-4 mt-4">
                     <button type="button" onClick={() => setLanguage('vi')} className={`text-sm font-medium ${language === 'vi' ? 'text-blue-600' : 'text-slate-400'}`}>Tiếng Việt</button>
                     <span className="text-slate-300">|</span>

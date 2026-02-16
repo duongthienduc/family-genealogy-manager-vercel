@@ -50,11 +50,9 @@ const MemberDetail: React.FC<MemberDetailProps> = ({ member, allMembers, onClose
                 {formatName(member.firstName, member.lastName, language)}
               </h3>
               <div className="flex items-center gap-2 mt-2 text-slate-600 dark:text-slate-400">
-                {!member.isAlive && (
-                    <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                        {t('detail.deceased')}
-                    </span>
-                )}
+                <span className={`px-2 py-0.5 rounded text-xs font-semibold ${member.isAlive ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'}`}>
+                  {member.isAlive ? t('detail.living') : t('detail.deceased')}
+                </span>
               </div>
             </div>
             {isAdmin && <Button variant="secondary" size="sm" onClick={() => onEdit(member)}>{t('btn.edit')}</Button>}
