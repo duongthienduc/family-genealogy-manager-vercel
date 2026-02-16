@@ -44,13 +44,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     const data = JSON.parse(JSON.stringify(members)) as (FamilyMember & { spouse?: any, children?: any[], _children?: any[] })[];
 
     // 2. Advanced Root Selection Strategy
-    // The goal is to find the "true" ancestor. 
-    // Heuristic:
-    // 1. Must have no parents (fatherId null AND motherId null).
-    // 2. Should preferably NOT be a spouse of someone who HAS parents (this avoids picking married-ins as roots).
-    // 3. Among valid candidates, prioritize Males (traditional patronymic trees) or oldest birth date.
-    
-    // Helper: Check if a member is a spouse of someone who has parents in the tree
     const isSpouseOfChild = (m: FamilyMember) => {
         return m.spouseIds.some(spouseId => {
             const spouse = members.find(x => x.id === spouseId);
@@ -59,26 +52,18 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     };
 
     const candidates = data.filter(m => !m.fatherId && !m.motherId);
-    
-    // Filter out "married-in" spouses if possible
     let primaryCandidates = candidates.filter(m => !isSpouseOfChild(m));
-    
-    // If filtering removed everyone (e.g. disconnected graph or circular), revert to all candidates
     if (primaryCandidates.length === 0) primaryCandidates = candidates;
 
-    // Sort candidates: Male first, then by Birth Date
     primaryCandidates.sort((a, b) => {
         if (a.gender === Gender.MALE && b.gender !== Gender.MALE) return -1;
         if (a.gender !== Gender.MALE && b.gender === Gender.MALE) return 1;
-        
         const dateA = a.birthDate ? new Date(a.birthDate).getTime() : Infinity;
         const dateB = b.birthDate ? new Date(b.birthDate).getTime() : Infinity;
         return dateA - dateB;
     });
 
-    // Default fallback if logic fails
     const rootMember = primaryCandidates[0] || data[0];
-
     if (!rootMember) return;
 
     // Recursive builder with collapse logic
@@ -86,7 +71,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       const children = data
           .filter(m => m.fatherId === parentId || m.motherId === parentId)
           .map(child => {
-              // Find spouse for this child
               const spouseId = child.spouseIds[0];
               const spouse = spouseId ? data.find(s => s.id === spouseId) : null;
               
@@ -95,20 +79,18 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                   spouse: spouse,
               };
 
-              // If collapsed, store children in _children to hide them in d3 hierarchy
               const grandChildren = buildTree(child.id);
               if (collapsedIds.has(child.id)) {
                   node._children = grandChildren;
                   node.children = null;
               } else {
                   node.children = grandChildren;
-                  node._children = null; // Ensure we clear if expanding
+                  node._children = null;
               }
               
               return node;
           })
           .sort((a,b) => {
-               // Sort siblings by birth date
                if (!a.birthDate) return 1;
                if (!b.birthDate) return -1;
                return new Date(a.birthDate).getTime() - new Date(b.birthDate).getTime();
@@ -116,8 +98,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       return children;
     };
 
-    // Construct Root Data
-    // Root might also have a spouse who is not in the tree as a child
     const rootSpouseId = rootMember.spouseIds[0];
     const rootSpouse = rootSpouseId ? data.find(s => s.id === rootSpouseId) : null;
 
@@ -137,7 +117,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     const { width, height } = dimensions;
     
     const svg = d3Any.select(svgRef.current);
-    svg.selectAll("*").remove(); // Clear previous render
+    svg.selectAll("*").remove(); 
 
     const g = svg.append("g").attr("class", "main-group");
         
@@ -150,53 +130,41 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
     svg.call(zoom);
 
     // Tree Layout Configuration
-    // Increased card height for vertical layout (Avatar + Name + Dates)
     const cardHeight = 110; 
     const minCardWidth = 140; 
-    const spouseGap = 15;
+    const spouseGap = 60; // Increased spacing
 
     // --- Dynamic Width Calculation ---
     const ctx = document.createElement("canvas").getContext("2d");
     if (ctx) ctx.font = "bold 14px Inter, sans-serif";
 
-    // Pre-calculate widths for all nodes
     root.each((d: any) => {
         const getName = (m: any) => formatName(m.firstName, m.lastName, language);
         
-        // 1. Measure Main Member
         const mainName = getName(d.data);
         const mainTextWidth = ctx ? ctx.measureText(mainName).width : mainName.length * 8;
-        
-        // Base width, ensure enough space for the larger avatar (60px) + padding
         d.mainWidth = Math.max(minCardWidth, Math.ceil(mainTextWidth + 40)); 
         
-        // 2. Measure Spouse Member (if exists)
         if (d.data.spouse) {
             const spouseName = getName(d.data.spouse);
             const spouseTextWidth = ctx ? ctx.measureText(spouseName).width : spouseName.length * 8;
             d.spouseWidth = Math.max(minCardWidth, Math.ceil(spouseTextWidth + 40));
         }
 
-        // 3. Store Dimensions for Layout
-        // d.leftDimension: Distance from center (d.x) to left edge
-        // d.rightDimension: Distance from center (d.x) to right edge
-        
         d.leftDimension = d.mainWidth / 2;
         d.rightDimension = d.mainWidth / 2 + (d.data.spouse ? (spouseGap + d.spouseWidth) : 0);
     });
 
     const treeLayout = d3Any.tree()
-        .nodeSize([1, 180]) // x=1 for raw pixel spacing, y=180 for vertical spacing between ranks
+        .nodeSize([1, 180]) 
         .separation((a: any, b: any) => {
-            const gap = 20;
-            const extra = a.parent === b.parent ? 0 : 40; // Extra gap for cousins
-            // Distance required = right extent of A + left extent of B
+            const gap = 30;
+            const extra = a.parent === b.parent ? 0 : 50; 
             return a.rightDimension + b.leftDimension + gap + extra;
         });
     
     treeLayout(root);
 
-    // Calculate Bounding Box to center the tree
     let minX = Infinity;
     let maxX = -Infinity;
     let minY = Infinity;
@@ -214,7 +182,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
 
     const treeWidth = maxX - minX;
     
-    // Check match function
     const isMatch = (d: any) => {
         if (!searchTerm) return true;
         const name = formatName(d.data.firstName, d.data.lastName, language).toLowerCase();
@@ -226,7 +193,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         return match;
     };
 
-    // --- Links ---
+    // --- Links (Orthogonal/Square Lines) ---
     const links = g.selectAll(".link")
       .data(root.links())
       .enter().append("path")
@@ -234,12 +201,27 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .attr("fill", "none")
       .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
       .attr("stroke-width", 2)
-      .attr("d", d3Any.linkVertical()
-          .source((d: any) => d.source)
-          .target((d: any) => d.target) 
-          .x((d: any) => d.x)
-          .y((d: any) => d.y)
-      )
+      .attr("d", (d: any) => {
+          const source = d.source;
+          const target = d.target;
+          
+          let sourceX = source.x;
+          // Center source point between member and spouse if spouse exists for better balance
+          if (source.data.spouse) {
+             const spouseOffset = source.mainWidth / 2 + spouseGap + source.spouseWidth / 2;
+             sourceX = source.x + spouseOffset / 2;
+          }
+          
+          const sourceY = source.y + cardHeight;
+          const targetX = target.x;
+          const targetY = target.y;
+          
+          // Mid-point Y for the elbow
+          const midY = sourceY + (targetY - sourceY) / 2;
+
+          // Move down, then horizontal, then down (Manhattan routing)
+          return `M${sourceX},${sourceY} V${midY} H${targetX} V${targetY}`;
+      })
       .attr("opacity", (d: any) => (isMatch(d.source) && isMatch(d.target)) || !searchTerm ? 1 : 0.2);
 
 
@@ -252,15 +234,11 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
       .style("opacity", (d: any) => isMatch(d) || !searchTerm ? 1 : 0.3)
       .style("cursor", "pointer");
 
-    // --- Helper to draw a Member Card ---
     const appendMemberCard = (selection: any, isSpouse = false) => {
         
         const group = selection.append("g")
              .attr("transform", function(d: any) {
                  if (!isSpouse) return "translate(0,0)";
-                 // Calculate offset for spouse based on dynamic widths
-                 // If main node is centered at 0, spouse should be offset to the right
-                 // The "center" of the spouse card needs to be calculated
                  const offset = d.mainWidth / 2 + spouseGap + d.spouseWidth / 2;
                  return `translate(${offset}, 0)`;
              })
@@ -274,36 +252,32 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                   if (member) onMemberClick(member);
              });
         
-        // Helper to get width for current card context
         const getWidth = (d: any) => isSpouse ? d.spouseWidth : d.mainWidth;
 
-        // Card Shadow (Simulated with multiple rects or filter - simplified here)
         // Background Rect
         group.append("rect")
           .attr("x", (d: any) => -getWidth(d) / 2)
-          .attr("y", 0) // Start at 0 (anchor point at top center)
+          .attr("y", 0) 
           .attr("width", (d: any) => getWidth(d))
           .attr("height", cardHeight)
-          .attr("rx", 12) // Larger radius for card look
+          .attr("rx", 12) 
           .attr("class", isSpouse ? "spouse-bg" : "node-bg")
           .attr("stroke-width", 1)
           .attr("fill", (d: any) => {
-              // const mem = isSpouse ? d.data.spouse : d.data;
               if (isDarkMode) return "#1e293b";
-              return "#ffffff"; // Clean white for modern look
+              return "#ffffff"; 
           })
           .attr("stroke", (d: any) => {
               const mem = isSpouse ? d.data.spouse : d.data;
-              if (isDarkMode) return mem?.gender === Gender.MALE ? '#3b82f6' : '#ec4899'; // Brighter stroke in dark mode
+              if (isDarkMode) return mem?.gender === Gender.MALE ? '#3b82f6' : '#ec4899'; 
               return mem?.gender === Gender.MALE ? '#bfdbfe' : '#fbcfe8';
           })
-          // Drop Shadow Effect using filter or just simple styling
           .attr("filter", isDarkMode ? "" : "drop-shadow(0px 2px 4px rgba(0,0,0,0.05))");
 
-        const avatarRadius = 30; // 60px Diameter
-        const avatarCenterY = 35; // Position from top
+        const avatarRadius = 30; 
+        const avatarCenterY = 35; 
 
-        // Avatar Placeholder Circle
+        // Avatar
         group.append("circle")
             .attr("cx", 0)
             .attr("cy", avatarCenterY)
@@ -316,13 +290,11 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
             })
             .attr("stroke", (d: any) => {
                  const mem = isSpouse ? d.data.spouse : d.data;
-                 // Thin border around avatar
                  if (isDarkMode) return "#475569";
                  return mem?.gender === Gender.MALE ? '#dbeafe' : '#fce7f3';
             })
             .attr("stroke-width", 1);
         
-        // Initial Letter (Fallback)
         group.append("text")
             .attr("x", 0)
             .attr("y", avatarCenterY + 6)
@@ -335,13 +307,10 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
                 return mem?.firstName?.[0] || '?';
             });
             
-        // Image if available
         group.each(function(d: any) {
             const mem = isSpouse ? d.data.spouse : d.data;
             if (mem && mem.photoUrl) {
-                // Request 120x120 for 60x60 display (2x pixel density)
                 const thumbnailUrl = getThumbnailUrl(mem.photoUrl, 120, 120);
-                
                 const uniqueId = `clip-${mem.id}-${isSpouse ? 's' : 'm'}`;
                 const g = d3Any.select(this);
                 
@@ -366,7 +335,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         // Name
         group.append("text")
           .attr("x", 0)
-          .attr("y", avatarCenterY + avatarRadius + 20) // Position below avatar
+          .attr("y", avatarCenterY + avatarRadius + 20)
           .attr("text-anchor", "middle")
           .attr("font-size", "14px")
           .attr("font-weight", "600")
@@ -380,7 +349,7 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         // Dates
         group.append("text")
           .attr("x", 0)
-          .attr("y", avatarCenterY + avatarRadius + 36) // Position below name
+          .attr("y", avatarCenterY + avatarRadius + 36)
           .attr("text-anchor", "middle")
           .attr("font-size", "11px")
           .attr("fill", isDarkMode ? "#94a3b8" : "#64748b")
@@ -395,7 +364,6 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         return group;
     };
 
-    // Draw Main Member
     appendMemberCard(nodes, false);
 
     // Draw Spouse (if exists)
@@ -403,24 +371,22 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         if (d.data.spouse) {
             const el = d3Any.select(this);
             
-            // Draw a subtle connector line between the cards
+            // Draw connector line between spouses
             el.append("line")
                 .attr("x1", d.mainWidth / 2)
-                .attr("y1", cardHeight / 2) // Connect middle of cards
+                .attr("y1", cardHeight / 2) 
                 .attr("x2", d.mainWidth / 2 + spouseGap)
                 .attr("y2", cardHeight / 2)
                 .attr("stroke", isDarkMode ? "#475569" : "#cbd5e1")
                 .attr("stroke-width", 2);
 
-            // Spouse Card
             appendMemberCard(el, true);
         }
     });
 
-    // Collapse/Expand Button
     const toggleBtn = nodes.append("g")
         .attr("class", "toggle-group")
-        .attr("transform", `translate(0, ${cardHeight + 8})`) // Position below the main card
+        .attr("transform", `translate(0, ${cardHeight + 8})`)
         .style("cursor", "pointer")
         .style("opacity", (d: any) => (d.data.children || d.data._children || (d.data.children && d.data.children.length > 0)) ? 1 : 0)
         .on("click", (event: any, d: any) => {
@@ -444,16 +410,11 @@ const FamilyTree: React.FC<FamilyTreeProps> = ({ members, onMemberClick, searchT
         .attr("class", "toggle-btn pointer-events-none")
         .text((d: any) => collapsedIds.has(d.data.id) ? "+" : "-");
 
-    // Initial Zoom/Pan to Center
-    // Only center if we haven't manually panned yet (tracked via state or attribute)
-    // For this implementation, we re-center on data/dimension change for simplicity
     if (treeWidth > 0) {
         const scale = Math.min(0.8, width / (treeWidth + 100));
-        // Center of the tree content
         const centerX = (minX + maxX) / 2;
-        // Translate center of tree to center of screen
         const tX = width/2 - centerX * scale;
-        const tY = 50; // Padding top
+        const tY = 50; 
 
         svg.call(zoom.transform, d3Any.zoomIdentity.translate(tX, tY).scale(scale));
     }
