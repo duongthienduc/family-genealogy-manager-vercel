@@ -9,7 +9,7 @@ export default async function handler(req: Request) {
     try {
       const { rows } = await pool.query('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50');
       
-      const logs = rows.map(r => ({
+      const logs = rows.map((r: any) => ({
         id: r.id,
         action: r.action,
         details: r.details,

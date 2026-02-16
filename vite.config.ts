@@ -12,7 +12,15 @@ export default defineConfig(({ mode }) => {
     define: {
       // Polyfill process.env for the app usage
       'process.env.API_KEY': JSON.stringify(env.API_KEY),
-      // We do not expose ADMIN_PASSWORD to the client anymore for security
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            vendor: ['react', 'react-dom', 'recharts', 'd3', 'lucide-react', 'bcryptjs', '@google/genai'],
+          },
+        },
+      },
     },
   };
 });

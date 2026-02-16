@@ -17,7 +17,20 @@ export default async function handler(req: Request) {
       }
 
       // Check user
-      const { rows } = await pool.query('SELECT * FROM auth_users WHERE username = $1', [username]);
+      let rows;
+      try {
+        const result = await pool.query('SELECT * FROM auth_users WHERE username = $1', [username]);
+        rows = result.rows;
+      } catch (dbError: any) {
+        // Check for "relation does not exist" error (Postgres error code 42P01)
+        if (dbError.code === '42P01') {
+           return new Response(JSON.stringify({ 
+             error: 'Database tables not found. Please visit /api/setup to initialize the database.' 
+           }), { status: 500 });
+        }
+        throw dbError;
+      }
+      
       const user = rows[0];
 
       // Fallback for first run/demo if DB is empty

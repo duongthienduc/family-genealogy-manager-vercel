@@ -56,8 +56,12 @@ This project uses [Neon](https://neon.tech).
 2.  Copy the **Connection String** (`postgres://...`).
 
 ### 2. Initialize Database Tables
-1.  Go to the **SQL Editor** in the Neon Console.
-2.  Run the content of `schema.sql` to create the required tables.
+**Important**: You must initialize the database tables before the app can function.
+After deploying or setting up locally, visit the setup endpoint in your browser:
+
+`https://your-app.vercel.app/api/setup` (or `http://localhost:5173/api/setup` if running locally via `vercel dev`).
+
+This will create the necessary tables (`family_members`, `auth_users`, etc.).
 
 ---
 
@@ -75,7 +79,10 @@ Follow these steps to deploy the app and set up your first admin user.
     *   `VITE_CLOUDINARY_UPLOAD_PRESET`
 4.  Deploy the project.
 
-### Step 2: Create Admin User (Remote Setup)
+### Step 2: Initialize Database
+Visit `https://your-app-name.vercel.app/api/setup` to create the tables. You should see `{"success":true,...}`.
+
+### Step 3: Create Admin User (Remote Setup)
 Since the database is in the cloud (Neon), you must execute the SQL insert command there, but you need to generate the password hash locally first.
 
 1.  **Generate Hash Locally**:
