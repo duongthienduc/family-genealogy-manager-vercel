@@ -18,7 +18,7 @@ import { Toast, ToastMessage } from './components/ui/Toast';
 import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Download, Plus, 
-  LayoutDashboard, List, Network, Menu, Shield, Globe, Users
+  LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -26,6 +26,7 @@ const App: React.FC = () => {
   
   // Auth State
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [token, setToken] = useState('');
   const [currentUser, setCurrentUser] = useState<{username: string, role: Role, id: string} | null>(null);
   
@@ -74,6 +75,31 @@ const App: React.FC = () => {
     }
   }, [isDarkMode]);
 
+  // Auth Persistence
+  useEffect(() => {
+    const initAuth = async () => {
+        const storedToken = localStorage.getItem('family_tree_token');
+        if (storedToken) {
+            try {
+                const user = await familyService.validateSession(storedToken);
+                if (user) {
+                    setToken(storedToken);
+                    setCurrentUser(user);
+                    setIsAuthenticated(true);
+                    familyService.setAdminToken(storedToken);
+                } else {
+                    localStorage.removeItem('family_tree_token');
+                }
+            } catch (e) {
+                console.error("Auth check failed", e);
+                localStorage.removeItem('family_tree_token');
+            }
+        }
+        setIsAuthChecking(false);
+    };
+    initAuth();
+  }, []);
+
   // Handle Click Outside User Menu
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -119,18 +145,13 @@ const App: React.FC = () => {
     setLoginError('');
     
     try {
-        // Guest login check
-        if (!loginUsername && !loginPassword) { 
-             // Allow viewing as guest if needed, or enforce strict login
-             // For now, enforce login
-        }
-
         const result = await familyService.login(loginPassword, loginUsername);
         
         if (result) {
             setToken(result.token);
             setCurrentUser({ username: result.username, role: result.role, id: result.userId });
             setIsAuthenticated(true);
+            localStorage.setItem('family_tree_token', result.token);
             addToast(`Welcome back, ${result.username}!`, 'success');
         } else {
             setLoginError(t('login.error'));
@@ -148,6 +169,7 @@ const App: React.FC = () => {
     setCurrentUser(null);
     setMembers([]);
     setView('tree');
+    localStorage.removeItem('family_tree_token');
   };
 
   const handleSaveMember = async (member: FamilyMember) => {
@@ -179,6 +201,18 @@ const App: React.FC = () => {
 
   const isAdmin = currentUser?.role === Role.ADMIN || currentUser?.role === Role.EDITOR;
   const isSuperAdmin = currentUser?.role === Role.ADMIN;
+
+  // Show loading spinner during auth check to prevent login flicker
+  if (isAuthChecking) {
+      return (
+          <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center p-4 transition-colors">
+              <div className="animate-spin text-blue-600 dark:text-blue-400 mb-4">
+                  <Loader2 size={48} />
+              </div>
+              <p className="text-slate-500 dark:text-slate-400">Loading...</p>
+          </div>
+      );
+  }
 
   if (!isAuthenticated) {
     return (

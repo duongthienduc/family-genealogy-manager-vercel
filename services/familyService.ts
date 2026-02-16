@@ -47,6 +47,28 @@ export const login = async (password: string, username: string = 'admin'): Promi
     }
 };
 
+export const validateSession = async (token: string): Promise<{username: string, role: Role, id: string} | null> => {
+    try {
+        const response = await fetch('/api/auth', {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (response.ok) {
+            const user = await response.json();
+            return {
+                username: user.username,
+                role: user.role as Role,
+                id: user.id
+            };
+        }
+        return null;
+    } catch (e) {
+        console.error("Session validation failed:", e);
+        return null;
+    }
+};
+
 // --- User Management Services ---
 
 export const getUsers = async (): Promise<User[]> => {

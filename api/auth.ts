@@ -1,12 +1,33 @@
 import pool from './_lib/db.js';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
+import { verifySession, getUserFromSession } from './_lib/auth.js';
 
 export const config = {
   runtime: 'nodejs',
 };
 
 export default async function handler(req: any, res: any) {
+  // Validate Session Endpoint
+  if (req.method === 'GET') {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.replace('Bearer ', '');
+    
+    if (!token || !(await verifySession(token))) {
+      return res.status(401).json({ error: 'Invalid session' });
+    }
+
+    const user = await getUserFromSession(token);
+    if (!user) return res.status(401).json({ error: 'User not found' });
+
+    return res.status(200).json({
+        id: user.id,
+        username: user.username,
+        role: user.role
+    });
+  }
+
+  // Login Endpoint
   if (req.method === 'POST') {
     try {
       // Vercel parses the body automatically for application/json
