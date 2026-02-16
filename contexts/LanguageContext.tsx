@@ -23,6 +23,7 @@ const translations = {
     'login.error': 'Sai thông tin đăng nhập',
     
     'nav.tree': 'Cây gia phả',
+    'nav.table': 'Danh sách',
     'nav.stats': 'Thống kê',
     'search.placeholder': 'Tìm thành viên...',
     'search.noResults': 'Không tìm thấy kết quả',
@@ -39,6 +40,7 @@ const translations = {
     'btn.refresh': 'Làm mới',
     'btn.uploadPhoto': 'Tải ảnh lên',
     'btn.removePhoto': 'Xóa ảnh',
+    'btn.view': 'Xem',
     
     'stats.totalMembers': 'Tổng thành viên',
     'stats.living': 'Đang sống',
@@ -53,6 +55,12 @@ const translations = {
     'gender.male': 'Nam',
     'gender.female': 'Nữ',
     'gender.other': 'Khác',
+    
+    'table.name': 'Họ và Tên',
+    'table.gender': 'Giới tính',
+    'table.dates': 'Năm sinh - Mất',
+    'table.status': 'Trạng thái',
+    'table.actions': 'Thao tác',
     
     'detail.living': 'Đang sống',
     'detail.deceased': 'Đã mất',
@@ -114,6 +122,7 @@ const translations = {
     'login.error': 'Invalid credentials',
 
     'nav.tree': 'Family Tree',
+    'nav.table': 'List View',
     'nav.stats': 'Statistics',
     'search.placeholder': 'Search member...',
     'search.noResults': 'No results found',
@@ -130,6 +139,7 @@ const translations = {
     'btn.refresh': 'Refresh',
     'btn.uploadPhoto': 'Upload Photo',
     'btn.removePhoto': 'Remove Photo',
+    'btn.view': 'View',
 
     'stats.totalMembers': 'Total Members',
     'stats.living': 'Living',
@@ -144,6 +154,12 @@ const translations = {
     'gender.male': 'Male',
     'gender.female': 'Female',
     'gender.other': 'Other',
+    
+    'table.name': 'Full Name',
+    'table.gender': 'Gender',
+    'table.dates': 'Birth - Death',
+    'table.status': 'Status',
+    'table.actions': 'Actions',
 
     'detail.living': 'Living',
     'detail.deceased': 'Deceased',

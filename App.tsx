@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { FamilyMember, Role, TreeStats } from './types';
 import * as familyService from './services/familyService';
 import FamilyTree from './components/FamilyTree';
+import MemberTable from './components/MemberTable';
 import Dashboard from './components/Dashboard';
 import Modal from './components/Modal';
 import MemberForm from './components/MemberForm';
 import MemberDetail from './components/MemberDetail';
 import Button from './components/Button';
 import Input from './components/Input';
-import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun } from 'lucide-react';
+import { Network, Search, Plus, Download, Lock, Loader2, Moon, Sun, Table, BarChart3, GripHorizontal } from 'lucide-react';
 import { useLanguage } from './contexts/LanguageContext';
 import { Toast, ToastMessage, ToastType } from './components/Toast';
 import { formatName } from './utils/textUtils';
@@ -16,7 +17,7 @@ import { formatName } from './utils/textUtils';
 const App: React.FC = () => {
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<'tree' | 'dashboard'>('tree');
+  const [view, setView] = useState<'tree' | 'table' | 'dashboard'>('tree');
   const [userRole, setUserRole] = useState<Role | null>(null);
   
   // Login State
@@ -276,6 +277,16 @@ const App: React.FC = () => {
     );
   }
 
+  const ViewIcon = ({ active, children, onClick, title }: any) => (
+      <button 
+          onClick={onClick}
+          title={title}
+          className={`p-2 rounded-md transition-all ${active ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-500' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-600/50'}`}
+      >
+          {children}
+      </button>
+  );
+
   return (
     <div className="h-screen w-full flex flex-col bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200 overflow-hidden">
       {/* Toast Container */}
@@ -292,35 +303,44 @@ const App: React.FC = () => {
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                 <Network className="text-white" size={18} />
             </div>
-            <span className="font-bold text-xl tracking-tight text-slate-900 dark:text-white">{t('app.title')}</span>
+            <span className="font-bold text-xl tracking-tight text-slate-900 dark:text-white hidden sm:block">{t('app.title')}</span>
           </div>
           
-          <div className="hidden md:flex items-center space-x-1 bg-slate-100 dark:bg-slate-700 p-1 rounded-lg">
-             <button 
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-700 p-1 rounded-lg">
+             <ViewIcon 
+                active={view === 'tree'} 
                 onClick={() => setView('tree')}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${view === 'tree' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
+                title={t('nav.tree')}
              >
-                {t('nav.tree')}
-             </button>
-             <button 
+                 <Network size={18} />
+             </ViewIcon>
+             <ViewIcon 
+                active={view === 'table'} 
+                onClick={() => setView('table')}
+                title={t('nav.table')}
+             >
+                 <Table size={18} />
+             </ViewIcon>
+             <ViewIcon 
+                active={view === 'dashboard'} 
                 onClick={() => setView('dashboard')}
-                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${view === 'dashboard' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
+                title={t('nav.stats')}
              >
-                {t('nav.stats')}
-             </button>
+                 <BarChart3 size={18} />
+             </ViewIcon>
           </div>
 
           <div className="flex items-center gap-4">
-             <div className="flex items-center bg-slate-100 dark:bg-slate-700 rounded-lg p-1">
+             <div className="hidden md:flex items-center bg-slate-100 dark:bg-slate-700 rounded-lg p-1">
                  <button onClick={() => setLanguage('vi')} className={`px-2 py-0.5 rounded text-xs font-bold ${language === 'vi' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-400 dark:text-slate-500'}`}>VI</button>
                  <button onClick={() => setLanguage('en')} className={`px-2 py-0.5 rounded text-xs font-bold ${language === 'en' ? 'bg-white dark:bg-slate-600 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-400 dark:text-slate-500'}`}>EN</button>
              </div>
              
-             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors">
+             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors hidden sm:block">
                 {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
              </button>
 
-             <div className="relative hidden sm:block">
+             <div className="relative hidden lg:block">
                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                  <input 
                     type="text" 
@@ -342,11 +362,11 @@ const App: React.FC = () => {
 
              {userRole === Role.ADMIN && (
                 <Button size="sm" onClick={() => setIsAdding(true)}>
-                    <Plus size={16} className="mr-1" /> {t('btn.addMember')}
+                    <Plus size={16} className="mr-1" /> <span className="hidden sm:inline">{t('btn.addMember')}</span>
                 </Button>
              )}
              
-             <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2"></div>
+             <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
              <button onClick={handleLogout} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">{t('btn.logout')}</button>
           </div>
         </div>
@@ -369,6 +389,19 @@ const App: React.FC = () => {
                  <FamilyTree members={members} onMemberClick={setSelectedMember} searchTerm={searchTerm} isDarkMode={isDarkMode} />
               </div>
            </div>
+        ) : view === 'table' ? (
+            <div className="flex-1 p-4 h-full overflow-y-auto">
+                <div className="max-w-7xl mx-auto">
+                     <MemberTable 
+                        members={members} 
+                        onMemberClick={setSelectedMember}
+                        onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
+                        onDelete={handleDeleteMember}
+                        isAdmin={userRole === Role.ADMIN}
+                        searchTerm={searchTerm}
+                     />
+                </div>
+            </div>
         ) : (
             <div className="max-w-7xl mx-auto px-4 py-8 overflow-y-auto h-full w-full">
                 <Dashboard 
