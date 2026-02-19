@@ -21,10 +21,18 @@ export interface FamilyTreeRef {
 const urlToBase64 = async (url: string): Promise<string> => {
     try {
         const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
+            reader.onloadend = () => {
+                if (reader.result) {
+                    resolve(reader.result as string);
+                } else {
+                    reject(new Error("Empty result"));
+                }
+            };
+            reader.onerror = reject;
             reader.readAsDataURL(blob);
         });
     } catch (e) {
@@ -47,91 +55,127 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
   // Expose exportPng method to parent
   useImperativeHandle(ref, () => ({
       exportPng: async () => {
-          if (!svgRef.current) return;
+          if (!svgRef.current) {
+              console.error("Export failed: SVG ref is null");
+              return;
+          }
           
-          const svg = svgRef.current;
-          
-          // 1. Get the bounds of the actual content
-          const g = d3.select(svg).select('.main-group').node() as SVGGElement | null;
-          if (!g) return;
-          
-          const bbox = g.getBBox();
-          const padding = 40; 
-          const scale = 2; // High-res
-          
-          // 2. Clone the SVG to manipulate it
-          const clone = svg.cloneNode(true) as SVGSVGElement;
-          const d3Clone = d3.select(clone);
-          
-          // 3. Reset transform on clone
-          d3Clone.select('.main-group')
-             .attr('transform', `translate(${-bbox.x + padding}, ${-bbox.y + padding})`);
-             
-          // 4. Set dimensions
-          const width = bbox.width + padding * 2;
-          const height = bbox.height + padding * 2;
-          
-          d3Clone.attr('width', width)
-                 .attr('height', height)
-                 .attr('viewBox', null)
-                 .style('background-color', isDarkMode ? '#0f172a' : '#f8fafc');
-
-          d3Clone.style('font-family', 'Inter, sans-serif');
-
-          // 5. CRITICAL: Embed images as Base64
-          // Browsers block external URL images inside SVG Data URIs for security.
-          // We must fetch them and replace href with data:image/...
-          const images = clone.querySelectorAll('image');
-          const imagePromises = Array.from(images).map(async (img) => {
-              const href = img.getAttribute('href') || img.getAttribute('xlink:href');
-              if (href) {
-                  // If it's already a data URI, skip
-                  if (href.startsWith('data:')) return;
-                  
-                  const base64 = await urlToBase64(href);
-                  if (base64) {
-                      img.setAttribute('href', base64);
-                      // Remove xlink:href to prefer standard href, or update both
-                      img.setAttribute('xlink:href', base64);
-                  }
-              }
-          });
-          
-          await Promise.all(imagePromises);
-
-          // 6. Serialize
-          const serializer = new XMLSerializer();
-          const svgString = serializer.serializeToString(clone);
-          
-          // 7. Create Blob -> URL -> Image -> Canvas
-          const blob = new Blob([svgString], {type: 'image/svg+xml;charset=utf-8'});
-          const url = URL.createObjectURL(blob);
-          
-          const img = new Image();
-          img.onload = () => {
-              const canvas = document.createElement('canvas');
-              canvas.width = width * scale;
-              canvas.height = height * scale;
-              const ctx = canvas.getContext('2d');
+          try {
+              const svg = svgRef.current;
               
-              if (ctx) {
-                  ctx.fillStyle = isDarkMode ? '#0f172a' : '#f8fafc';
-                  ctx.fillRect(0, 0, canvas.width, canvas.height);
-                  
-                  ctx.scale(scale, scale);
-                  ctx.drawImage(img, 0, 0);
-                  
-                  const pngUrl = canvas.toDataURL('image/png');
-                  const link = document.createElement('a');
-                  link.href = pngUrl;
-                  link.download = `family-tree-${new Date().toISOString().split('T')[0]}.png`;
-                  document.body.appendChild(link);
-                  link.click();
-                  document.body.removeChild(link);
+              // 1. Get the bounds of the actual content
+              const g = d3.select(svg).select('.main-group').node() as SVGGElement | null;
+              if (!g) {
+                  console.error("Export failed: Main group not found");
+                  return;
               }
-              URL.revokeObjectURL(url);
-          };
-          img.src = url;
+              
+              const bbox = g.getBBox();
+              if (bbox.width === 0 || bbox.height === 0) {
+                   console.error("Export failed: Content is empty");
+                   return;
+              }
+
+              const padding = 40; 
+              const scale = 2; // High-res
+              
+              // 2. Clone the SVG to manipulate it
+              const clone = svg.cloneNode(true) as SVGSVGElement;
+              const d3Clone = d3.select(clone);
+              
+              // 3. Reset transform on clone
+              d3Clone.select('.main-group')
+                 .attr('transform', `translate(${-bbox.x + padding}, ${-bbox.y + padding})`);
+                 
+              // 4. Set dimensions
+              const width = bbox.width + padding * 2;
+              const height = bbox.height + padding * 2;
+              
+              d3Clone.attr('width', width)
+                     .attr('height', height)
+                     .attr('viewBox', null)
+                     .style('background-color', isDarkMode ? '#0f172a' : '#f8fafc');
+
+              d3Clone.style('font-family', 'Inter, sans-serif');
+
+              // 5. CRITICAL: Embed images as Base64
+              // If we fail to load an image, we MUST remove it, otherwise toDataURL will throw SecurityError.
+              const images = clone.querySelectorAll('image');
+              const imagePromises = Array.from(images).map(async (img) => {
+                  const href = img.getAttribute('href') || img.getAttribute('xlink:href');
+                  if (href) {
+                      // If it's already a data URI, skip
+                      if (href.startsWith('data:')) return;
+                      
+                      const base64 = await urlToBase64(href);
+                      if (base64) {
+                          img.setAttribute('href', base64);
+                          img.setAttribute('xlink:href', base64);
+                      } else {
+                          // Failed to load: Remove the image so the canvas doesn't get tainted
+                          // The circle background and initials (if text is separate) will still show
+                          img.remove();
+                      }
+                  } else {
+                      img.remove();
+                  }
+              });
+              
+              await Promise.all(imagePromises);
+
+              // 6. Serialize
+              const serializer = new XMLSerializer();
+              const svgString = serializer.serializeToString(clone);
+              
+              // 7. Create Blob -> URL -> Image -> Canvas
+              const blob = new Blob([svgString], {type: 'image/svg+xml;charset=utf-8'});
+              const url = URL.createObjectURL(blob);
+              
+              const img = new Image();
+              img.onload = () => {
+                  try {
+                      const canvas = document.createElement('canvas');
+                      canvas.width = width * scale;
+                      canvas.height = height * scale;
+                      const ctx = canvas.getContext('2d');
+                      
+                      if (ctx) {
+                          ctx.fillStyle = isDarkMode ? '#0f172a' : '#f8fafc';
+                          ctx.fillRect(0, 0, canvas.width, canvas.height);
+                          
+                          ctx.scale(scale, scale);
+                          ctx.drawImage(img, 0, 0);
+                          
+                          try {
+                              const pngUrl = canvas.toDataURL('image/png');
+                              const link = document.createElement('a');
+                              link.href = pngUrl;
+                              link.download = `family-tree-${new Date().toISOString().split('T')[0]}.png`;
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                          } catch (secErr) {
+                              console.error("Canvas Security Error during export:", secErr);
+                              alert("Export blocked by browser security (tainted canvas). Some external images could not be processed.");
+                          }
+                      }
+                  } catch (err) {
+                      console.error("Canvas drawing error:", err);
+                  } finally {
+                      URL.revokeObjectURL(url);
+                  }
+              };
+              
+              img.onerror = (e) => {
+                  console.error("Failed to load SVG into Image:", e);
+                  URL.revokeObjectURL(url);
+              };
+
+              img.src = url;
+
+          } catch (e) {
+              console.error("Export process failed:", e);
+          }
       }
   }));
 
