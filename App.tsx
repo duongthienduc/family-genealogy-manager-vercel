@@ -240,6 +240,9 @@ const App: React.FC = () => {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <Input 
+                id="username"
+                name="username"
+                autoComplete="username"
                 label={t('login.username')}
                 value={loginUsername} 
                 onChange={e => setLoginUsername(e.target.value)}
@@ -247,6 +250,9 @@ const App: React.FC = () => {
                 disabled={isLoginLoading}
             />
             <Input 
+                id="password"
+                name="password"
+                autoComplete="current-password"
                 type="password"
                 label={t('login.password')}
                 value={loginPassword} 

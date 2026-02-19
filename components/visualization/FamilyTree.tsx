@@ -19,6 +19,8 @@ export interface FamilyTreeRef {
 
 // Helper to convert URL to Base64
 const urlToBase64 = async (url: string): Promise<string> => {
+    if (url.startsWith('data:')) return url;
+    
     try {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -81,6 +83,11 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               
               // 2. Clone the SVG to manipulate it
               const clone = svg.cloneNode(true) as SVGSVGElement;
+              
+              // CRITICAL FIX: Explicitly set namespaces for standalone SVG usage
+              clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+              clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+              
               const d3Clone = d3.select(clone);
               
               // 3. Reset transform on clone
@@ -98,22 +105,17 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
 
               d3Clone.style('font-family', 'Inter, sans-serif');
 
-              // 5. CRITICAL: Embed images as Base64
-              // If we fail to load an image, we MUST remove it, otherwise toDataURL will throw SecurityError.
+              // 5. Embed images as Base64
               const images = clone.querySelectorAll('image');
               const imagePromises = Array.from(images).map(async (img) => {
                   const href = img.getAttribute('href') || img.getAttribute('xlink:href');
                   if (href) {
-                      // If it's already a data URI, skip
-                      if (href.startsWith('data:')) return;
-                      
                       const base64 = await urlToBase64(href);
                       if (base64) {
                           img.setAttribute('href', base64);
                           img.setAttribute('xlink:href', base64);
                       } else {
                           // Failed to load: Remove the image so the canvas doesn't get tainted
-                          // The circle background and initials (if text is separate) will still show
                           img.remove();
                       }
                   } else {
@@ -132,6 +134,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               const url = URL.createObjectURL(blob);
               
               const img = new Image();
+              
               img.onload = () => {
                   try {
                       const canvas = document.createElement('canvas');
@@ -156,7 +159,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                               document.body.removeChild(link);
                           } catch (secErr) {
                               console.error("Canvas Security Error during export:", secErr);
-                              alert("Export blocked by browser security (tainted canvas). Some external images could not be processed.");
+                              alert("Export partially failed: Browser security blocked the image download due to external content.");
                           }
                       }
                   } catch (err) {
@@ -167,7 +170,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               };
               
               img.onerror = (e) => {
-                  console.error("Failed to load SVG into Image:", e);
+                  console.error("Failed to load SVG into Image. This is usually due to invalid XML or namespace issues.", e);
                   URL.revokeObjectURL(url);
               };
 
@@ -665,9 +668,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         .attr("class", "toggle-btn pointer-events-none")
         .text((d: any) => collapsedIds.has(d.data.id) ? "+" : "-");
 
-    // Only auto-center on initial load or empty state, not every render to avoid jumps
-    // But since we redraw everything, we need to maintain position or center intelligently.
-    // Here we maintain basic centering logic if tree fits.
+    // Only auto-center on initial load or empty state
     if (treeWidth > 0 && zoomTransform.k === 1 && zoomTransform.x === 0 && zoomTransform.y === 0) {
         const scale = Math.min(0.9, width / (treeWidth + 100));
         const centerX = (minX + maxX) / 2;
@@ -675,11 +676,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         const tY = 50; 
         
         svg.call(zoom.transform, d3Any.zoomIdentity.translate(tX, tY).scale(scale));
-    } else {
-        // We have already restored the previous visual transform with g.attr("transform", ...)
-        // The d3 zoom behavior (listeners) are already attached.
-        // If we want d3's internal state to match exactly without dispatching events,
-        // it usually works fine because d3 reads from the element's __zoom property which persists on svgRef.
     }
 
   }, [members, dimensions, collapsedIds, onMemberClick, searchTerm, isDarkMode, language]);
@@ -711,7 +707,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
 
   const handleResetZoom = () => {
      if (svgRef.current && d3ZoomRef.current) {
-        // Simple reset to center (approximate for now, logic duplicated from effect for robustness)
         d3.select(svgRef.current).transition().duration(500).call(d3ZoomRef.current.transform, d3.zoomIdentity.translate(dimensions.width/2, 50).scale(1));
      }
   };
