@@ -23,13 +23,14 @@ const urlToBase64 = async (url: string): Promise<string> => {
     
     try {
         const response = await fetch(url);
+        // Ensure we got a valid image response
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onloadend = () => {
-                if (reader.result) {
-                    resolve(reader.result as string);
+                if (reader.result && typeof reader.result === 'string') {
+                    resolve(reader.result);
                 } else {
                     reject(new Error("Empty result"));
                 }
@@ -84,7 +85,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               // 2. Clone the SVG to manipulate it
               const clone = svg.cloneNode(true) as SVGSVGElement;
               
-              // CRITICAL FIX: Explicitly set namespaces for standalone SVG usage
+              // CRITICAL FIX 1: Explicitly set namespaces
               clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
               clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
               
@@ -94,28 +95,35 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               d3Clone.select('.main-group')
                  .attr('transform', `translate(${-bbox.x + padding}, ${-bbox.y + padding})`);
                  
-              // 4. Set dimensions
+              // 4. Set dimensions with explicit units (px) to satisfy strict parsers
               const width = bbox.width + padding * 2;
               const height = bbox.height + padding * 2;
               
-              d3Clone.attr('width', width)
-                     .attr('height', height)
-                     .attr('viewBox', null)
-                     .style('background-color', isDarkMode ? '#0f172a' : '#f8fafc');
-
-              d3Clone.style('font-family', 'Inter, sans-serif');
+              clone.setAttribute("width", `${width}px`);
+              clone.setAttribute("height", `${height}px`);
+              // Setting viewBox helps ensure content scales correctly
+              clone.setAttribute("viewBox", `0 0 ${width} ${height}`);
+              
+              d3Clone.style('background-color', isDarkMode ? '#0f172a' : '#f8fafc');
+              // Use generic font to avoid webfont loading issues in secure context
+              d3Clone.style('font-family', 'sans-serif');
 
               // 5. Embed images as Base64
               const images = clone.querySelectorAll('image');
               const imagePromises = Array.from(images).map(async (img) => {
                   const href = img.getAttribute('href') || img.getAttribute('xlink:href');
+                  
+                  // Clean up attributes that might confuse the parser or be redundant
+                  img.removeAttribute('crossorigin');
+                  
                   if (href) {
                       const base64 = await urlToBase64(href);
                       if (base64) {
+                          // Set both for maximum compatibility
                           img.setAttribute('href', base64);
                           img.setAttribute('xlink:href', base64);
                       } else {
-                          // Failed to load: Remove the image so the canvas doesn't get tainted
+                          // Failed to load: Remove the image so the canvas doesn't get tainted or break
                           img.remove();
                       }
                   } else {
@@ -127,7 +135,12 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
 
               // 6. Serialize
               const serializer = new XMLSerializer();
-              const svgString = serializer.serializeToString(clone);
+              let svgString = serializer.serializeToString(clone);
+              
+              // CRITICAL FIX 2: Add XML Declaration
+              if (!svgString.startsWith('<?xml')) {
+                  svgString = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' + svgString;
+              }
               
               // 7. Create Blob -> URL -> Image -> Canvas
               const blob = new Blob([svgString], {type: 'image/svg+xml;charset=utf-8'});
@@ -143,6 +156,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                       const ctx = canvas.getContext('2d');
                       
                       if (ctx) {
+                          // Fill background explicitly because transparent SVG might turn black
                           ctx.fillStyle = isDarkMode ? '#0f172a' : '#f8fafc';
                           ctx.fillRect(0, 0, canvas.width, canvas.height);
                           
@@ -159,7 +173,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                               document.body.removeChild(link);
                           } catch (secErr) {
                               console.error("Canvas Security Error during export:", secErr);
-                              alert("Export partially failed: Browser security blocked the image download due to external content.");
+                              alert("Export blocked: Browser security prevented the image download.");
                           }
                       }
                   } catch (err) {
@@ -170,8 +184,11 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               };
               
               img.onerror = (e) => {
-                  console.error("Failed to load SVG into Image. This is usually due to invalid XML or namespace issues.", e);
+                  console.error("Failed to load SVG into Image. Verify SVG validity.", e);
+                  // Debug: Log the SVG string to see what's wrong (truncated)
+                  console.debug("SVG String start:", svgString.substring(0, 500));
                   URL.revokeObjectURL(url);
+                  alert("Export failed: The family tree layout could not be converted to an image.");
               };
 
               img.src = url;
