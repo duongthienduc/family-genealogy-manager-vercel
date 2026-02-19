@@ -65,6 +65,7 @@ const App: React.FC = () => {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [isLoginLoading, setIsLoginLoading] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
 
   // Toasts
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -87,7 +88,9 @@ const App: React.FC = () => {
   // Auth Persistence
   useEffect(() => {
     const initAuth = async () => {
-        const storedToken = localStorage.getItem('family_tree_token');
+        // Check both storages
+        const storedToken = localStorage.getItem('family_tree_token') || sessionStorage.getItem('family_tree_token');
+        
         if (storedToken) {
             try {
                 const user = await familyService.validateSession(storedToken);
@@ -98,10 +101,12 @@ const App: React.FC = () => {
                     familyService.setAdminToken(storedToken);
                 } else {
                     localStorage.removeItem('family_tree_token');
+                    sessionStorage.removeItem('family_tree_token');
                 }
             } catch (e) {
                 console.error("Auth check failed", e);
                 localStorage.removeItem('family_tree_token');
+                sessionStorage.removeItem('family_tree_token');
             }
         }
         setIsAuthChecking(false);
@@ -149,7 +154,11 @@ const App: React.FC = () => {
             setToken(result.token);
             setCurrentUser({ username: result.username, role: result.role, id: result.userId });
             setIsAuthenticated(true);
-            localStorage.setItem('family_tree_token', result.token);
+            
+            // Handle Remember Me
+            const storage = rememberMe ? localStorage : sessionStorage;
+            storage.setItem('family_tree_token', result.token);
+            
             addToast(`Welcome back, ${result.username}!`, 'success');
         } else {
             setLoginError(t('login.error'));
@@ -168,6 +177,7 @@ const App: React.FC = () => {
     setMembers([]);
     setView('genealogy');
     localStorage.removeItem('family_tree_token');
+    sessionStorage.removeItem('family_tree_token');
   };
 
   const handleSaveMember = async (member: FamilyMember) => {
@@ -245,6 +255,16 @@ const App: React.FC = () => {
                 disabled={isLoginLoading}
             />
             
+            <label className="flex items-center space-x-2 cursor-pointer">
+                <input 
+                    type="checkbox" 
+                    checked={rememberMe}
+                    onChange={e => setRememberMe(e.target.checked)}
+                    className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+                />
+                <span className="text-sm text-slate-600 dark:text-slate-400">{t('login.rememberMe')}</span>
+            </label>
+
             {loginError && (
                 <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center gap-2">
                     <Shield size={16} /> {loginError}
