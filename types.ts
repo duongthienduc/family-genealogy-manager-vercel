@@ -34,6 +34,8 @@ export interface FamilyMember {
 export interface User {
   id: string;
   username: string;
+  email?: string;
+  emailVerified?: boolean;
   role: Role;
   createdAt: string;
 }

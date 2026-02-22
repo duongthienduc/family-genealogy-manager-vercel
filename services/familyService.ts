@@ -47,7 +47,7 @@ export const login = async (password: string, username: string = 'admin'): Promi
     }
 };
 
-export const validateSession = async (token: string): Promise<{username: string, role: Role, id: string} | null> => {
+export const validateSession = async (token: string): Promise<{username: string, role: Role, id: string, email?: string, emailVerified?: boolean} | null> => {
     try {
         const response = await fetch('/api/auth', {
             method: 'GET',
@@ -59,13 +59,49 @@ export const validateSession = async (token: string): Promise<{username: string,
             return {
                 username: user.username,
                 role: user.role as Role,
-                id: user.id
+                id: user.id,
+                email: user.email,
+                emailVerified: user.emailVerified
             };
         }
         return null;
     } catch (e) {
         console.error("Session validation failed:", e);
         return null;
+    }
+};
+
+// --- Profile & Account Services ---
+
+export const updateEmail = async (email: string): Promise<void> => {
+    const response = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminToken}` 
+        },
+        body: JSON.stringify({ email })
+    });
+    
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to update email');
+    }
+};
+
+export const verifyEmail = async (code: string): Promise<void> => {
+    const response = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminToken}` 
+        },
+        body: JSON.stringify({ code })
+    });
+    
+    if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to verify email');
     }
 };
 

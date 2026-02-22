@@ -23,7 +23,6 @@ const urlToBase64 = async (url: string): Promise<string> => {
     
     try {
         const response = await fetch(url);
-        // Ensure we got a valid image response
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();
         return new Promise((resolve, reject) => {
@@ -51,11 +50,10 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const { t, language } = useLanguage();
   
-  // Zoom state handler for programmatic control
+  // Zoom state handler
   const [zoomTransform, setZoomTransform] = useState<d3.ZoomTransform>(d3.zoomIdentity);
   const d3ZoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
 
-  // Expose exportPng method to parent
   useImperativeHandle(ref, () => ({
       exportPng: async () => {
           if (!svgRef.current) {
@@ -66,7 +64,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
           try {
               const svg = svgRef.current;
               
-              // 1. Get the bounds of the actual content
               const g = d3.select(svg).select('.main-group').node() as SVGGElement | null;
               if (!g) {
                   console.error("Export failed: Main group not found");
@@ -82,48 +79,48 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               const padding = 40; 
               const scale = 2; // High-res
               
-              // 2. Clone the SVG to manipulate it
               const clone = svg.cloneNode(true) as SVGSVGElement;
               
-              // CRITICAL FIX 1: Explicitly set namespaces
+              // 1. Explicit namespaces are required for standalone SVG
               clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
               clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
               
               const d3Clone = d3.select(clone);
               
-              // 3. Reset transform on clone
+              // 2. Position content
               d3Clone.select('.main-group')
                  .attr('transform', `translate(${-bbox.x + padding}, ${-bbox.y + padding})`);
                  
-              // 4. Set dimensions with explicit units (px) to satisfy strict parsers
+              // 3. Set dimensions (unitless = px in SVG)
               const width = bbox.width + padding * 2;
               const height = bbox.height + padding * 2;
               
-              clone.setAttribute("width", `${width}px`);
-              clone.setAttribute("height", `${height}px`);
-              // Setting viewBox helps ensure content scales correctly
+              clone.setAttribute("width", width.toString());
+              clone.setAttribute("height", height.toString());
               clone.setAttribute("viewBox", `0 0 ${width} ${height}`);
               
+              // 4. Styles
               d3Clone.style('background-color', isDarkMode ? '#0f172a' : '#f8fafc');
-              // Use generic font to avoid webfont loading issues in secure context
               d3Clone.style('font-family', 'sans-serif');
+              
+              // Remove classes to prevent external CSS interference/confusion
+              d3Clone.attr('class', null);
+              d3Clone.selectAll('*').attr('class', null);
 
-              // 5. Embed images as Base64
+              // 5. Embed images
               const images = clone.querySelectorAll('image');
               const imagePromises = Array.from(images).map(async (img) => {
                   const href = img.getAttribute('href') || img.getAttribute('xlink:href');
                   
-                  // Clean up attributes that might confuse the parser or be redundant
+                  // Cleanup attributes
                   img.removeAttribute('crossorigin');
                   
                   if (href) {
                       const base64 = await urlToBase64(href);
                       if (base64) {
-                          // Set both for maximum compatibility
                           img.setAttribute('href', base64);
                           img.setAttribute('xlink:href', base64);
                       } else {
-                          // Failed to load: Remove the image so the canvas doesn't get tainted or break
                           img.remove();
                       }
                   } else {
@@ -137,12 +134,11 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               const serializer = new XMLSerializer();
               let svgString = serializer.serializeToString(clone);
               
-              // CRITICAL FIX 2: Add XML Declaration
+              // Add XML declaration
               if (!svgString.startsWith('<?xml')) {
                   svgString = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' + svgString;
               }
               
-              // 7. Create Blob -> URL -> Image -> Canvas
               const blob = new Blob([svgString], {type: 'image/svg+xml;charset=utf-8'});
               const url = URL.createObjectURL(blob);
               
@@ -156,39 +152,31 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                       const ctx = canvas.getContext('2d');
                       
                       if (ctx) {
-                          // Fill background explicitly because transparent SVG might turn black
                           ctx.fillStyle = isDarkMode ? '#0f172a' : '#f8fafc';
                           ctx.fillRect(0, 0, canvas.width, canvas.height);
                           
                           ctx.scale(scale, scale);
                           ctx.drawImage(img, 0, 0);
                           
-                          try {
-                              const pngUrl = canvas.toDataURL('image/png');
-                              const link = document.createElement('a');
-                              link.href = pngUrl;
-                              link.download = `family-tree-${new Date().toISOString().split('T')[0]}.png`;
-                              document.body.appendChild(link);
-                              link.click();
-                              document.body.removeChild(link);
-                          } catch (secErr) {
-                              console.error("Canvas Security Error during export:", secErr);
-                              alert("Export blocked: Browser security prevented the image download.");
-                          }
+                          const link = document.createElement('a');
+                          link.download = `family-tree-${new Date().toISOString().split('T')[0]}.png`;
+                          link.href = canvas.toDataURL('image/png');
+                          document.body.appendChild(link);
+                          link.click();
+                          document.body.removeChild(link);
                       }
                   } catch (err) {
                       console.error("Canvas drawing error:", err);
+                      alert("Export failed during image generation.");
                   } finally {
                       URL.revokeObjectURL(url);
                   }
               };
               
               img.onerror = (e) => {
-                  console.error("Failed to load SVG into Image. Verify SVG validity.", e);
-                  // Debug: Log the SVG string to see what's wrong (truncated)
-                  console.debug("SVG String start:", svgString.substring(0, 500));
+                  console.error("Failed to load SVG into Image.", e);
                   URL.revokeObjectURL(url);
-                  alert("Export failed: The family tree layout could not be converted to an image.");
+                  alert("Export failed: Browser could not render the family tree layout.");
               };
 
               img.src = url;
@@ -199,7 +187,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
       }
   }));
 
-  // Resize observer to ensure the SVG fills the container
+  // Resize observer
   useEffect(() => {
     if (wrapperRef.current) {
       const resizeObserver = new ResizeObserver((entries) => {
@@ -210,19 +198,18 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               }
           }
       });
-      
       resizeObserver.observe(wrapperRef.current);
       return () => resizeObserver.disconnect();
     }
   }, []);
 
+  // Main D3 Render Effect
   useEffect(() => {
     if (!svgRef.current || members.length === 0 || dimensions.width === 0) return;
 
-    // 1. Prepare Data Deep Copy
+    // Data Prep
     const data = JSON.parse(JSON.stringify(members)) as (FamilyMember & { spouse?: any, children?: any[], _children?: any[] })[];
 
-    // 2. Root Selection
     const isSpouseOfChild = (m: FamilyMember) => {
         return m.spouseIds.some(spouseId => {
             const spouse = members.find(x => x.id === spouseId);
@@ -245,7 +232,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
     const rootMember = primaryCandidates[0] || data[0];
     if (!rootMember) return;
 
-    // Recursive builder with collapse logic
     const buildTree = (parentId: string): any[] => {
       const children = data
           .filter(m => m.fatherId === parentId || m.motherId === parentId)
@@ -299,9 +285,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
     svg.selectAll("*").remove(); 
 
     const g = svg.append("g").attr("class", "main-group");
-    
-    // Immediately restore the previous transform state to the new 'g'
-    // so the tree doesn't jump visibly if this is a re-render.
     g.attr("transform", zoomTransform.toString());
         
     const zoom = d3Any.zoom()
@@ -314,12 +297,11 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
     d3ZoomRef.current = zoom;
     svg.call(zoom);
 
-    // Tree Layout Configuration
+    // Layout
     const cardHeight = 130; 
     const minCardWidth = 180; 
     const spouseGap = 50; 
 
-    // --- Dynamic Width Calculation ---
     const ctx = document.createElement("canvas").getContext("2d");
     if (ctx) ctx.font = "bold 14px Inter, sans-serif";
 
@@ -368,14 +350,11 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
 
     const treeWidth = maxX - minX;
 
-    // Optimized Search Matching
     const normalizedSearchTerm = normalizeSearchText(searchTerm || '');
     const isMatch = (d: any) => {
         if (!normalizedSearchTerm) return true;
-        
         const name = normalizeSearchText(formatName(d.data.firstName, d.data.lastName, language));
         let match = name.includes(normalizedSearchTerm);
-        
         if (!match && d.data.spouse) {
              const spouseName = normalizeSearchText(formatName(d.data.spouse.firstName, d.data.spouse.lastName, language));
              match = spouseName.includes(normalizedSearchTerm);
@@ -383,30 +362,15 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         return match;
     };
 
-    // --- Improved Rounded Links ---
-    // Helper for generating path with rounded corners
     const drawRoundedLink = (source: {x: number, y: number}, target: {x: number, y: number}, midY: number) => {
-        const radius = 10; // Corner radius
-        
-        // Vertical down
+        const radius = 10;
         let path = `M${source.x},${source.y}`;
-        
-        // To vertical mid point (minus radius)
         path += ` L${source.x},${midY - radius}`;
-        
-        // Curve 1
         const directionX = target.x > source.x ? 1 : -1;
         path += ` Q${source.x},${midY} ${source.x + (radius * directionX)},${midY}`;
-        
-        // Horizontal to target x (minus radius)
         path += ` L${target.x - (radius * directionX)},${midY}`;
-        
-        // Curve 2
         path += ` Q${target.x},${midY} ${target.x},${midY + radius}`;
-        
-        // Vertical down to target
         path += ` L${target.x},${target.y}`;
-        
         return path;
     };
 
@@ -423,9 +387,8 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
           const target = d.target;
           
           let sourceX = source.x;
-          let sourceY = source.y + cardHeight; // Bottom of card
+          let sourceY = source.y + cardHeight;
           
-          // Spouse connection logic
           if (source.data.spouse) {
              const spouseOffset = source.mainWidth / 2 + spouseGap + source.spouseWidth / 2;
              sourceX = source.x + spouseOffset / 2;
@@ -437,18 +400,14 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
           const cardBottomY = source.y + cardHeight;
           const midY = cardBottomY + (targetY - cardBottomY) / 2;
 
-          // If straight vertical line (unlikely but possible)
           if (Math.abs(sourceX - targetX) < 1) {
               return `M${sourceX},${sourceY} V${targetY}`;
           }
-
-          // Use improved rounded path
           return drawRoundedLink({x: sourceX, y: sourceY}, {x: targetX, y: targetY}, midY);
       })
       .attr("opacity", (d: any) => (isMatch(d.source) && isMatch(d.target)) || !searchTerm ? 1 : 0.1);
 
-
-    // --- Nodes ---
+    // Nodes
     const nodes = g.selectAll(".node")
       .data(root.descendants())
       .enter().append("g")
@@ -459,7 +418,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
       .style("transition", "opacity 0.3s ease");
 
     const appendMemberCard = (selection: any, isSpouse = false) => {
-        
         const group = selection.append("g")
              .attr("transform", function(d: any) {
                  if (!isSpouse) return "translate(0,0)";
@@ -476,31 +434,22 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                   }
                   const member = isSpouse ? d.data.spouse : d.data;
                   if (member) onMemberClick(member);
-             })
-             // Hover effect handled via CSS logic in fill, but simple pointer
-             .on("mouseover", function() {
-                 d3Any.select(this).select("rect").attr("stroke-width", 2);
-             })
-             .on("mouseout", function() {
-                 d3Any.select(this).select("rect").attr("stroke-width", 1);
              });
         
         const getWidth = (d: any) => isSpouse ? d.spouseWidth : d.mainWidth;
 
-        // Card Shadow/Background
+        // Background
         group.append("rect")
           .attr("x", (d: any) => -getWidth(d) / 2)
           .attr("y", 0) 
           .attr("width", (d: any) => getWidth(d))
           .attr("height", cardHeight)
-          .attr("rx", 20) // More rounded
+          .attr("rx", 20)
           .attr("class", isSpouse ? "spouse-bg" : "node-bg")
           .attr("stroke-width", 1)
           .attr("fill", (d: any) => {
-              // Enhanced gradients or colors
               const mem = isSpouse ? d.data.spouse : d.data;
               if (isDarkMode) return "#1e293b";
-              // Subtle gradient based on gender for light mode
               return mem?.gender === Gender.MALE ? "url(#maleGradient)" : 
                      mem?.gender === Gender.FEMALE ? "url(#femaleGradient)" : "#ffffff";
           })
@@ -509,12 +458,13 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
               if (isDarkMode) return mem?.gender === Gender.MALE ? '#3b82f6' : '#ec4899'; 
               return mem?.gender === Gender.MALE ? '#93c5fd' : '#f9a8d4';
           })
-          .attr("filter", isDarkMode ? "" : "drop-shadow(0px 4px 6px rgba(0,0,0,0.05))");
+          // Use style() for filters to support export better, or remove for export
+          .style("filter", isDarkMode ? "" : "drop-shadow(0px 4px 6px rgba(0,0,0,0.05))");
 
         const avatarRadius = 28; 
         const avatarCenterY = 42; 
 
-        // Avatar Circle
+        // Avatar
         const avatarGroup = group.append("g");
         
         avatarGroup.append("circle")
@@ -533,7 +483,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
             })
             .attr("stroke-width", 1);
         
-        // Initial if no photo
+        // Initial
         avatarGroup.append("text")
             .attr("x", 0)
             .attr("y", avatarCenterY + 6)
@@ -546,7 +496,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                 return mem?.firstName?.[0] || '?';
             });
             
-        // Photo Image
+        // Photo
         group.each(function(d: any) {
             const mem = isSpouse ? d.data.spouse : d.data;
             if (mem && mem.photoUrl) {
@@ -561,17 +511,15 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                     .attr("cy", avatarCenterY)
                     .attr("r", avatarRadius);
                 
-                // Note: Using xlink:href for compatibility, but ensure crossOrigin is handled
-                // upstream if extracting to canvas, or images might be lost in export if blocked by CORS.
                 g.append("image")
                     .attr("xlink:href", thumbnailUrl)
+                    .attr("href", thumbnailUrl)
                     .attr("x", -avatarRadius)
                     .attr("y", avatarCenterY - avatarRadius)
                     .attr("width", avatarRadius * 2)
                     .attr("height", avatarRadius * 2)
                     .attr("preserveAspectRatio", "xMidYMid slice")
-                    .attr("clip-path", `url(#${uniqueId})`)
-                    .attr("crossorigin", "anonymous"); 
+                    .attr("clip-path", `url(#${uniqueId})`);
             }
         });
 
@@ -608,7 +556,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         return group;
     };
 
-    // Defs for Gradients
+    // Defs
     const defs = svg.append("defs");
     
     const maleGradient = defs.append("linearGradient")
@@ -618,7 +566,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         .attr("x2", "0%")
         .attr("y2", "100%");
     maleGradient.append("stop").attr("offset", "0%").attr("stop-color", "#ffffff");
-    maleGradient.append("stop").attr("offset", "100%").attr("stop-color", "#eff6ff"); // light blue
+    maleGradient.append("stop").attr("offset", "100%").attr("stop-color", "#eff6ff");
 
     const femaleGradient = defs.append("linearGradient")
         .attr("id", "femaleGradient")
@@ -627,16 +575,14 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         .attr("x2", "0%")
         .attr("y2", "100%");
     femaleGradient.append("stop").attr("offset", "0%").attr("stop-color", "#ffffff");
-    femaleGradient.append("stop").attr("offset", "100%").attr("stop-color", "#fdf2f8"); // light pink
+    femaleGradient.append("stop").attr("offset", "100%").attr("stop-color", "#fdf2f8");
 
     appendMemberCard(nodes, false);
 
-    // Draw Spouse (if exists)
+    // Draw Spouse
     nodes.each(function(d: any) {
         if (d.data.spouse) {
             const el = d3Any.select(this);
-            
-            // Draw connector line between spouses (dashed for visual distinction)
             el.append("line")
                 .attr("x1", d.mainWidth / 2)
                 .attr("y1", cardHeight / 2) 
@@ -646,7 +592,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
                 .attr("stroke-width", 1.5)
                 .attr("stroke-dasharray", "4,2");
 
-            // Heart icon or simple circle in the middle of spouse line
             el.append("circle")
                 .attr("cx", d.mainWidth / 2 + spouseGap / 2)
                 .attr("cy", cardHeight / 2)
@@ -685,13 +630,12 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
         .attr("class", "toggle-btn pointer-events-none")
         .text((d: any) => collapsedIds.has(d.data.id) ? "+" : "-");
 
-    // Only auto-center on initial load or empty state
+    // Auto-center
     if (treeWidth > 0 && zoomTransform.k === 1 && zoomTransform.x === 0 && zoomTransform.y === 0) {
         const scale = Math.min(0.9, width / (treeWidth + 100));
         const centerX = (minX + maxX) / 2;
         const tX = width/2 - centerX * scale;
         const tY = 50; 
-        
         svg.call(zoom.transform, d3Any.zoomIdentity.translate(tX, tY).scale(scale));
     }
 
@@ -709,7 +653,6 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
       });
   };
 
-  // Zoom Controls
   const handleZoomIn = () => {
     if (svgRef.current && d3ZoomRef.current) {
         d3.select(svgRef.current).transition().duration(300).call(d3ZoomRef.current.scaleBy, 1.2);

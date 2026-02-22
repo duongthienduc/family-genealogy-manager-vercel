@@ -30,7 +30,7 @@ const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [token, setToken] = useState('');
-  const [currentUser, setCurrentUser] = useState<{username: string, role: Role, id: string} | null>(null);
+  const [currentUser, setCurrentUser] = useState<{username: string, role: Role, id: string, email?: string, emailVerified?: boolean} | null>(null);
   
   // Data State
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -85,9 +85,12 @@ const App: React.FC = () => {
     }
   }, [isDarkMode]);
 
-  // Auth Persistence
+  // Auth Persistence & DB Setup
   useEffect(() => {
     const initAuth = async () => {
+        // Run migrations first to ensure DB is ready (especially new email columns)
+        await familyService.runMigrations();
+
         // Check both storages
         const storedToken = localStorage.getItem('family_tree_token') || sessionStorage.getItem('family_tree_token');
         
@@ -142,6 +145,17 @@ const App: React.FC = () => {
     setToasts(prev => prev.filter(t => t.id !== id));
   };
 
+  const refreshSession = async () => {
+      if (token) {
+          try {
+              const user = await familyService.validateSession(token);
+              if (user) setCurrentUser(user);
+          } catch (e) {
+              console.error("Failed to refresh session", e);
+          }
+      }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoginLoading(true);
@@ -152,7 +166,10 @@ const App: React.FC = () => {
         
         if (result) {
             setToken(result.token);
-            setCurrentUser({ username: result.username, role: result.role, id: result.userId });
+            // On fresh login, we might want to fetch full profile details immediately or rely on validateSession
+            // For now, minimal object. validateSession runs on refresh.
+            const userFull = await familyService.validateSession(result.token);
+            setCurrentUser(userFull || { username: result.username, role: result.role, id: result.userId });
             setIsAuthenticated(true);
             
             // Handle Remember Me
@@ -664,7 +681,10 @@ const App: React.FC = () => {
                 onClose={() => setIsAccountModalOpen(false)}
                 username={currentUser.username}
                 role={currentUser.role}
+                initialEmail={currentUser.email}
+                isEmailVerified={currentUser.emailVerified}
                 onChangePassword={() => { setIsAccountModalOpen(false); setIsChangePasswordOpen(true); }}
+                onEmailUpdated={refreshSession}
             />
             
             <ChangePasswordModal 

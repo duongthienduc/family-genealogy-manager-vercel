@@ -17,14 +17,30 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Invalid session' });
     }
 
-    const user = await getUserFromSession(token);
-    if (!user) return res.status(401).json({ error: 'User not found' });
+    // Updated to return email fields using the raw session query inside getUserFromSession or modifying it there.
+    // However, getUserFromSession is in _lib/auth.ts. Let's do a direct query here to be safe and extend it.
+    try {
+        const { rows } = await pool.query(`
+            SELECT u.id, u.username, u.role, u.email, u.email_verified
+            FROM auth_sessions s
+            JOIN auth_users u ON s.user_id = u.id
+            WHERE s.token = $1 AND s.expires_at > NOW()
+        `, [token]);
+        
+        const user = rows[0];
 
-    return res.status(200).json({
-        id: user.id,
-        username: user.username,
-        role: user.role
-    });
+        if (!user) return res.status(401).json({ error: 'User not found' });
+
+        return res.status(200).json({
+            id: user.id,
+            username: user.username,
+            role: user.role,
+            email: user.email,
+            emailVerified: user.email_verified
+        });
+    } catch (e) {
+         return res.status(500).json({ error: 'Database error' });
+    }
   }
 
   // Login Endpoint
@@ -85,7 +101,9 @@ export default async function handler(req: any, res: any) {
             user: {
                 id: user.id,
                 username: user.username,
-                role: user.role
+                role: user.role,
+                // Although not strictly needed for the immediate login response payload logic used in frontend currently, 
+                // it's good practice. The frontend currently re-validates session on load usually.
             }
         });
       } else {
