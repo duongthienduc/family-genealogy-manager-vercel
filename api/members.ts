@@ -54,8 +54,8 @@ export default async function handler(req: any, res: any) {
       const query = `
         INSERT INTO family_members (
           id, first_name, last_name, gender, birth_date, death_date, is_alive, 
-          father_id, mother_id, spouse_ids, children_ids, notes, photo_url
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          father_id, mother_id, spouse_ids, children_ids, notes, photo_url, biography
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         ON CONFLICT (id) DO UPDATE SET
           first_name = EXCLUDED.first_name,
           last_name = EXCLUDED.last_name,
@@ -68,7 +68,8 @@ export default async function handler(req: any, res: any) {
           spouse_ids = EXCLUDED.spouse_ids,
           children_ids = EXCLUDED.children_ids,
           notes = EXCLUDED.notes,
-          photo_url = EXCLUDED.photo_url
+          photo_url = EXCLUDED.photo_url,
+          biography = EXCLUDED.biography
         RETURNING *;
       `;
 
@@ -78,7 +79,8 @@ export default async function handler(req: any, res: any) {
         body.fatherId || null, body.motherId || null, 
         body.spouseIds || [], body.childrenIds || [],
         body.notes || null,
-        body.photoUrl || null
+        body.photoUrl || null,
+        body.biography || null
       ];
 
       const { rows } = await pool.query(query, values);

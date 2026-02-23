@@ -274,7 +274,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
     
     if (collapsedIds.has(rootData.id)) {
         rootData._children = rootData.children;
-        rootData.children = null;
+        rootData.children = undefined as any;
     }
 
     const d3Any = d3 as any;
@@ -497,7 +497,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
             });
             
         // Photo
-        group.each(function(d: any) {
+        group.each(function(this: SVGGElement, d: any) {
             const mem = isSpouse ? d.data.spouse : d.data;
             if (mem && mem.photoUrl) {
                 const thumbnailUrl = getThumbnailUrl(mem.photoUrl, 100, 100);
@@ -580,7 +580,7 @@ const FamilyTree = forwardRef<FamilyTreeRef, FamilyTreeProps>(({ members, onMemb
     appendMemberCard(nodes, false);
 
     // Draw Spouse
-    nodes.each(function(d: any) {
+    nodes.each(function(this: SVGGElement, d: any) {
         if (d.data.spouse) {
             const el = d3Any.select(this);
             el.append("line")
