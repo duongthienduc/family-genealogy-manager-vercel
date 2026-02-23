@@ -10,8 +10,9 @@ export const config = {
 async function sendVerificationEmail(email: string, code: string) {
   const apiKey = process.env.RESEND_API_KEY;
   
-  // Fallback to console if no API key configured
+  // Debug log to verify environment variable loading
   if (!apiKey) {
+    console.log(`[Email Service] RESEND_API_KEY is missing. Switching to simulation mode.`);
     console.log(`\n--- [EMAIL SIMULATION] ---`);
     console.log(`To: ${email}`);
     console.log(`Subject: Verify your email`);
@@ -21,6 +22,8 @@ async function sendVerificationEmail(email: string, code: string) {
   }
 
   try {
+    console.log(`[Email Service] Attempting to send email to ${email} via Resend...`);
+    
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -29,7 +32,7 @@ async function sendVerificationEmail(email: string, code: string) {
       },
       body: JSON.stringify({
         from: 'Family Tree App <onboarding@resend.dev>', // Default testing sender
-        to: email,
+        to: [email], // Resend expects an array or string
         subject: 'Verify your email address',
         html: `
           <div style="font-family: sans-serif; padding: 20px; color: #333;">
@@ -40,6 +43,8 @@ async function sendVerificationEmail(email: string, code: string) {
               ${code}
             </div>
             <p style="font-size: 12px; color: #666;">This code expires in 15 minutes.</p>
+            <hr />
+            <p style="font-size: 10px; color: #999;">If you are using the Resend 'onboarding' domain, you can only send emails to the address you signed up with.</p>
           </div>
         `
       })
@@ -47,13 +52,19 @@ async function sendVerificationEmail(email: string, code: string) {
 
     if (!response.ok) {
       const errorData = await response.json();
-      console.error('Resend API Error:', errorData);
-      throw new Error('Failed to send email via Resend');
+      console.error('[Email Service] Resend API Error:', JSON.stringify(errorData, null, 2));
+      throw new Error(`Resend API Error: ${errorData.message || response.statusText}`);
     }
+
+    console.log(`[Email Service] Email sent successfully to ${email}`);
+
   } catch (error) {
-    console.error('Email Send Error:', error);
+    console.error('[Email Service] Failed to send email.', error);
     // Fallback log so dev can still proceed if email fails
-    console.log(`[Fallback] Code for ${email}: ${code}`);
+    console.log(`\n--- [EMAIL FALLBACK (Send Failed)] ---`);
+    console.log(`To: ${email}`);
+    console.log(`Your verification code is: ${code}`);
+    console.log(`--------------------------------------\n`);
   }
 }
 
