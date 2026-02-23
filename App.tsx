@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Routes, Route, Navigate, useNavigate, useLocation, Outlet, Link } from 'react-router-dom';
 import { useLanguage } from './contexts/LanguageContext';
 import * as familyService from './services/familyService';
 import { FamilyMember, TreeStats, Role, User as UserType } from './types';
@@ -20,11 +21,95 @@ import { formatName } from './utils/textUtils';
 import { 
   User, Key, LogOut, Search, Moon, Sun, Plus, ImageDown,
   LayoutDashboard, List, Network, Menu, Shield, Globe, Users, Loader2, Calendar as CalendarIcon,
-  Settings, ChevronDown, Table as TableIcon
+  ChevronDown
 } from 'lucide-react';
 
+// --- Login Page Component ---
+const LoginPage: React.FC<{
+  onLogin: (e: React.FormEvent) => void;
+  isLoading: boolean;
+  error: string;
+  username: string;
+  setUsername: (s: string) => void;
+  password: string;
+  setPassword: (s: string) => void;
+  rememberMe: boolean;
+  setRememberMe: (b: boolean) => void;
+}> = ({ onLogin, isLoading, error, username, setUsername, password, setPassword, rememberMe, setRememberMe }) => {
+  const { t, language, setLanguage } = useLanguage();
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center p-4 transition-colors">
+      <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-100 dark:border-slate-700 animate-in fade-in zoom-in-95 duration-300">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-blue-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-blue-600/20 mb-4">
+            <Network className="text-white" size={32} />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-white">{t('app.title')}</h1>
+          <p className="text-slate-500 dark:text-slate-400 mt-2">{t('app.subtitle')}</p>
+        </div>
+
+        <form onSubmit={onLogin} className="space-y-4">
+          <Input 
+              id="username"
+              name="username"
+              autoComplete="username"
+              label={t('login.username')}
+              value={username} 
+              onChange={e => setUsername(e.target.value)}
+              placeholder="admin"
+              disabled={isLoading}
+          />
+          <Input 
+              id="password"
+              name="password"
+              autoComplete="current-password"
+              type="password"
+              label={t('login.password')}
+              value={password} 
+              onChange={e => setPassword(e.target.value)}
+              placeholder="••••••"
+              disabled={isLoading}
+          />
+          
+          <label className="flex items-center space-x-2 cursor-pointer">
+              <input 
+                  type="checkbox" 
+                  checked={rememberMe}
+                  onChange={e => setRememberMe(e.target.checked)}
+                  className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+              />
+              <span className="text-sm text-slate-600 dark:text-slate-400">{t('login.rememberMe')}</span>
+          </label>
+
+          {error && (
+              <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center gap-2">
+                  <Shield size={16} /> {error}
+              </div>
+          )}
+
+          <Button type="submit" className="w-full" size="lg" isLoading={isLoading}>
+              {t('login.enter')}
+          </Button>
+          
+          <div className="text-center">
+               <div className="flex justify-center gap-4 mt-4">
+                  <button type="button" onClick={() => setLanguage('vi')} className={`text-sm font-medium ${language === 'vi' ? 'text-blue-600' : 'text-slate-400'}`}>Tiếng Việt</button>
+                  <span className="text-slate-300">|</span>
+                  <button type="button" onClick={() => setLanguage('en')} className={`text-sm font-medium ${language === 'en' ? 'text-blue-600' : 'text-slate-400'}`}>English</button>
+               </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// --- App Component ---
 const App: React.FC = () => {
   const { t, language, setLanguage } = useLanguage();
+  const navigate = useNavigate();
+  const location = useLocation();
   
   // Auth State
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -39,19 +124,12 @@ const App: React.FC = () => {
   });
   
   // UI State
-  // Combined 'tree' and 'table' into 'genealogy' view
-  const [view, setView] = useState<'genealogy' | 'stats' | 'calendar' | 'users'>('genealogy');
-  const [displayMode, setDisplayMode] = useState<'tree' | 'table'>('tree');
-  
   const [searchTerm, setSearchTerm] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  
-  // Refs
-  const treeRef = useRef<FamilyTreeRef>(null);
   
   // User Menu State
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
@@ -88,10 +166,7 @@ const App: React.FC = () => {
   // Auth Persistence & DB Setup
   useEffect(() => {
     const initAuth = async () => {
-        // Run migrations first to ensure DB is ready (especially new email columns)
         await familyService.runMigrations();
-
-        // Check both storages
         const storedToken = localStorage.getItem('family_tree_token') || sessionStorage.getItem('family_tree_token');
         
         if (storedToken) {
@@ -124,7 +199,6 @@ const App: React.FC = () => {
         setMembers(data);
         setStats(familyService.calculateStats(data));
     } else {
-        // Fallback for demo if DB empty/fails
         setMembers(INITIAL_MEMBERS);
         setStats(familyService.calculateStats(INITIAL_MEMBERS));
     }
@@ -166,16 +240,11 @@ const App: React.FC = () => {
         
         if (result) {
             setToken(result.token);
-            // On fresh login, we might want to fetch full profile details immediately or rely on validateSession
-            // For now, minimal object. validateSession runs on refresh.
             const userFull = await familyService.validateSession(result.token);
             setCurrentUser(userFull || { username: result.username, role: result.role, id: result.userId });
             setIsAuthenticated(true);
-            
-            // Handle Remember Me
             const storage = rememberMe ? localStorage : sessionStorage;
             storage.setItem('family_tree_token', result.token);
-            
             addToast(`Welcome back, ${result.username}!`, 'success');
         } else {
             setLoginError(t('login.error'));
@@ -192,9 +261,9 @@ const App: React.FC = () => {
     setToken('');
     setCurrentUser(null);
     setMembers([]);
-    setView('genealogy');
     localStorage.removeItem('family_tree_token');
     sessionStorage.removeItem('family_tree_token');
+    navigate('/login');
   };
 
   const handleSaveMember = async (member: FamilyMember) => {
@@ -231,123 +300,51 @@ const App: React.FC = () => {
   const isAdmin = currentUser?.role === Role.ADMIN || currentUser?.role === Role.EDITOR;
   const isSuperAdmin = currentUser?.role === Role.ADMIN;
 
-  // Show loading spinner during auth check to prevent login flicker
-  if (isAuthChecking) {
-      return (
-          <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center p-4 transition-colors">
-              <div className="animate-spin text-blue-600 dark:text-blue-400 mb-4">
-                  <Loader2 size={48} />
-              </div>
-              <p className="text-slate-500 dark:text-slate-400">Loading...</p>
-          </div>
-      );
-  }
+  // --- Page Components ---
 
-  if (!isAuthenticated) {
+  const Layout = () => {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center p-4 transition-colors">
-        <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-100 dark:border-slate-700 animate-in fade-in zoom-in-95 duration-300">
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 bg-blue-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-blue-600/20 mb-4">
-              <Network className="text-white" size={32} />
-            </div>
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-white">{t('app.title')}</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-2">{t('app.subtitle')}</p>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <Input 
-                id="username"
-                name="username"
-                autoComplete="username"
-                label={t('login.username')}
-                value={loginUsername} 
-                onChange={e => setLoginUsername(e.target.value)}
-                placeholder="admin"
-                disabled={isLoginLoading}
-            />
-            <Input 
-                id="password"
-                name="password"
-                autoComplete="current-password"
-                type="password"
-                label={t('login.password')}
-                value={loginPassword} 
-                onChange={e => setLoginPassword(e.target.value)}
-                placeholder="••••••"
-                disabled={isLoginLoading}
-            />
-            
-            <label className="flex items-center space-x-2 cursor-pointer">
-                <input 
-                    type="checkbox" 
-                    checked={rememberMe}
-                    onChange={e => setRememberMe(e.target.checked)}
-                    className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4 bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
-                />
-                <span className="text-sm text-slate-600 dark:text-slate-400">{t('login.rememberMe')}</span>
-            </label>
-
-            {loginError && (
-                <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg flex items-center gap-2">
-                    <Shield size={16} /> {loginError}
-                </div>
-            )}
-
-            <Button type="submit" className="w-full" size="lg" isLoading={isLoginLoading}>
-                {t('login.enter')}
-            </Button>
-            
-            <div className="text-center">
-                 <div className="flex justify-center gap-4 mt-4">
-                    <button type="button" onClick={() => setLanguage('vi')} className={`text-sm font-medium ${language === 'vi' ? 'text-blue-600' : 'text-slate-400'}`}>Tiếng Việt</button>
-                    <span className="text-slate-300">|</span>
-                    <button type="button" onClick={() => setLanguage('en')} className={`text-sm font-medium ${language === 'en' ? 'text-blue-600' : 'text-slate-400'}`}>English</button>
-                 </div>
-            </div>
-          </form>
-        </div>
-        
-        {/* Toast Container */}
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
-          {toasts.map(toast => (
-            <Toast key={toast.id} toast={toast} onClose={removeToast} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white flex flex-col transition-colors h-screen">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white flex flex-col transition-colors h-screen">
       {/* Header */}
       <header className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 h-16 shrink-0 z-30 relative">
         <div className="h-full px-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 md:gap-8">
-                <div className="flex items-center gap-2 font-bold text-xl text-blue-600 dark:text-blue-400 shrink-0">
+                <Link to="/" className="flex items-center gap-2 font-bold text-xl text-blue-600 dark:text-blue-400 shrink-0">
                     <Network />
                     <span className="hidden md:inline">{t('app.title')}</span>
-                </div>
+                </Link>
 
                 {/* Desktop Nav */}
                 <nav className="hidden md:flex items-center gap-1">
-                    <Button 
-                        variant={view === 'genealogy' ? 'primary' : 'ghost'} 
-                        size="sm" 
-                        onClick={() => setView('genealogy')}
-                        className={view === 'genealogy' ? '' : 'text-slate-600 dark:text-slate-400'}
-                    >
-                        <Network size={16} className="mr-2" /> {t('nav.genealogy')}
-                    </Button>
+                    <Link to="/tree">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className={location.pathname === '/tree' ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}
+                        >
+                            <Network size={16} className="mr-2" /> {t('nav.tree')}
+                        </Button>
+                    </Link>
                     
-                    <Button 
-                        variant={view === 'calendar' ? 'primary' : 'ghost'} 
-                        size="sm" 
-                        onClick={() => setView('calendar')}
-                        className={view === 'calendar' ? '' : 'text-slate-600 dark:text-slate-400'}
-                    >
-                        <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
-                    </Button>
+                    <Link to="/list">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className={location.pathname === '/list' ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}
+                        >
+                            <List size={16} className="mr-2" /> {t('nav.table')}
+                        </Button>
+                    </Link>
+
+                    <Link to="/calendar">
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className={location.pathname === '/calendar' ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}
+                        >
+                            <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
+                        </Button>
+                    </Link>
                     
                     {/* Administration Dropdown - Visible to all Admins */}
                     {isAdmin && (
@@ -358,7 +355,7 @@ const App: React.FC = () => {
                         >
                             <button 
                                 className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                    ['users', 'stats'].includes(view) 
+                                    ['/users', '/stats'].includes(location.pathname) 
                                     ? 'bg-blue-600 text-white dark:bg-blue-600 dark:text-white' 
                                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
                                 }`}
@@ -371,22 +368,24 @@ const App: React.FC = () => {
 
                             {isAdminMenuOpen && (
                                 <div className="absolute left-0 top-full mt-1 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-100 dark:border-slate-700 py-1 z-50 animate-in fade-in zoom-in-95 duration-200 origin-top-left">
-                                    <button 
-                                        onClick={() => { setView('stats'); setIsAdminMenuOpen(false); }}
-                                        className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'stats' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                    <Link 
+                                        to="/stats"
+                                        onClick={() => setIsAdminMenuOpen(false)}
+                                        className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${location.pathname === '/stats' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
                                     >
                                         <LayoutDashboard size={16} /> {t('nav.stats')}
-                                    </button>
+                                    </Link>
 
                                     {isSuperAdmin && (
                                         <>
                                             <div className="h-px bg-slate-100 dark:bg-slate-700 my-1"></div>
-                                            <button 
-                                                onClick={() => { setView('users'); setIsAdminMenuOpen(false); }}
-                                                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${view === 'users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
+                                            <Link 
+                                                to="/users"
+                                                onClick={() => setIsAdminMenuOpen(false)}
+                                                className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-2 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${location.pathname === '/users' ? 'text-blue-600 dark:text-blue-400 font-medium bg-slate-50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-300'}`}
                                             >
                                                 <Users size={16} /> {t('admin.users')}
-                                            </button>
+                                            </Link>
                                         </>
                                     )}
                                 </div>
@@ -397,8 +396,8 @@ const App: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 flex-1 justify-end">
-                {/* Search Bar - Hide in calendar/users views */}
-                {view !== 'calendar' && view !== 'users' && view !== 'stats' && (
+                {/* Search Bar - Hide in certain views */}
+                {!['/calendar', '/users', '/stats'].includes(location.pathname) && (
                     <div className="relative max-w-xs w-full hidden sm:block">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                         <input 
@@ -430,7 +429,7 @@ const App: React.FC = () => {
 
                  <div className="h-6 w-px bg-slate-200 dark:bg-slate-700 mx-2 hidden sm:block"></div>
                  
-                 {/* User Menu - Hover Supported */}
+                 {/* User Menu */}
                  <div 
                     className="relative" 
                     ref={userMenuRef}
@@ -493,48 +492,60 @@ const App: React.FC = () => {
           <div className="md:hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm" onClick={() => setSidebarOpen(false)}>
               <div className="w-64 h-full bg-white dark:bg-slate-900 p-4 shadow-xl animate-in slide-in-from-left duration-200" onClick={e => e.stopPropagation()}>
                   <div className="flex flex-col gap-2 mt-4">
-                    <Button 
-                        variant={view === 'genealogy' ? 'primary' : 'ghost'} 
-                        className="justify-start"
-                        onClick={() => { setView('genealogy'); setSidebarOpen(false); }}
-                    >
-                        <Network size={16} className="mr-2" /> {t('nav.genealogy')}
-                    </Button>
-                    <Button 
-                        variant={view === 'calendar' ? 'primary' : 'ghost'} 
-                        className="justify-start"
-                        onClick={() => { setView('calendar'); setSidebarOpen(false); }}
-                    >
-                        <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
-                    </Button>
+                    <Link to="/tree" onClick={() => setSidebarOpen(false)}>
+                        <Button 
+                            variant={location.pathname === '/tree' ? 'primary' : 'ghost'} 
+                            className="w-full justify-start"
+                        >
+                            <Network size={16} className="mr-2" /> {t('nav.tree')}
+                        </Button>
+                    </Link>
+                    <Link to="/list" onClick={() => setSidebarOpen(false)}>
+                         <Button 
+                            variant={location.pathname === '/list' ? 'primary' : 'ghost'} 
+                            className="w-full justify-start"
+                        >
+                            <List size={16} className="mr-2" /> {t('nav.table')}
+                        </Button>
+                    </Link>
+                    <Link to="/calendar" onClick={() => setSidebarOpen(false)}>
+                        <Button 
+                            variant={location.pathname === '/calendar' ? 'primary' : 'ghost'} 
+                            className="w-full justify-start"
+                        >
+                            <CalendarIcon size={16} className="mr-2" /> {t('nav.calendar')}
+                        </Button>
+                    </Link>
                     
                     {isAdmin && (
                         <>
                             <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
                             <div className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{t('nav.administration')}</div>
                             
-                            <Button 
-                                variant={view === 'stats' ? 'primary' : 'ghost'} 
-                                className="justify-start"
-                                onClick={() => { setView('stats'); setSidebarOpen(false); }}
-                            >
-                                <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
-                            </Button>
+                            <Link to="/stats" onClick={() => setSidebarOpen(false)}>
+                                <Button 
+                                    variant={location.pathname === '/stats' ? 'primary' : 'ghost'} 
+                                    className="w-full justify-start"
+                                >
+                                    <LayoutDashboard size={16} className="mr-2" /> {t('nav.stats')}
+                                </Button>
+                            </Link>
 
                             {isSuperAdmin && (
-                                <Button 
-                                    variant={view === 'users' ? 'primary' : 'ghost'} 
-                                    className="justify-start"
-                                    onClick={() => { setView('users'); setSidebarOpen(false); }}
-                                >
-                                    <Users size={16} className="mr-2" /> {t('admin.users')}
-                                </Button>
+                                <Link to="/users" onClick={() => setSidebarOpen(false)}>
+                                    <Button 
+                                        variant={location.pathname === '/users' ? 'primary' : 'ghost'} 
+                                        className="w-full justify-start"
+                                    >
+                                        <Users size={16} className="mr-2" /> {t('admin.users')}
+                                    </Button>
+                                </Link>
                             )}
                         </>
                     )}
                     <div className="h-px bg-slate-100 dark:bg-slate-800 my-2"></div>
                     {isAdmin && (
-                        <Button className="justify-start" onClick={() => { setIsAdding(true); setSidebarOpen(false); }}>
+                        <Button className="justify-start w-full" onClick={() => { setIsAdding(true); setSidebarOpen(false); }}>
                             <Plus size={16} className="mr-2" /> {t('btn.addMember')}
                         </Button>
                     )}
@@ -543,86 +554,17 @@ const App: React.FC = () => {
           </div>
       )}
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <main className="flex-1 overflow-hidden relative">
         <div className="h-full overflow-y-auto p-4 md:p-6 scroll-smooth">
            <div className="max-w-7xl mx-auto h-full pb-20 md:pb-0">
-               {view === 'genealogy' && (
-                  <>
-                     {displayMode === 'tree' ? (
-                       <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                           <FamilyTree 
-                              ref={treeRef}
-                              members={members} 
-                              onMemberClick={handleMemberClick}
-                              searchTerm={searchTerm}
-                              isDarkMode={isDarkMode}
-                           />
-                       </div>
-                     ) : (
-                       <MemberTable 
-                          members={members} 
-                          onMemberClick={handleMemberClick}
-                          onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
-                          onDelete={handleDeleteMember}
-                          isAdmin={isAdmin}
-                          searchTerm={searchTerm}
-                       />
-                     )}
-                  </>
-               )}
-               
-               {view === 'stats' && (
-                   <Dashboard 
-                      stats={stats} 
-                      members={members} 
-                      isDarkMode={isDarkMode}
-                      isAdmin={isAdmin}
-                   />
-               )}
-
-               {view === 'calendar' && (
-                  <CalendarView isAdmin={isAdmin} />
-               )}
-
-               {view === 'users' && isSuperAdmin && currentUser && (
-                   <UserManagement currentUser={currentUser.username} />
-               )}
+               <Outlet />
            </div>
         </div>
-        
-        {/* Floating Action Buttons */}
-        <div className="fixed bottom-6 right-6 z-40 flex flex-col gap-3 items-end">
-             {/* View Switcher - Visible in Genealogy View */}
-             {view === 'genealogy' && (
-                <>
-                    {displayMode === 'tree' && (
-                         <button
-                            onClick={() => treeRef.current?.exportPng()}
-                            className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
-                            title={t('btn.exportPng')}
-                        >
-                            <ImageDown size={24} />
-                            <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
-                                {t('btn.exportPng')}
-                            </span>
-                        </button>
-                    )}
-                    <button
-                        onClick={() => setDisplayMode(prev => prev === 'tree' ? 'table' : 'tree')}
-                        className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
-                        title={displayMode === 'tree' ? t('btn.switchToTable') : t('btn.switchToTree')}
-                    >
-                        {displayMode === 'tree' ? <List size={24} /> : <Network size={24} />}
-                        <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
-                            {displayMode === 'tree' ? t('nav.table') : t('nav.tree')}
-                        </span>
-                    </button>
-                </>
-             )}
 
-             {/* Add Member - Visible to Admin */}
-             {isAdmin && view !== 'calendar' && (
+        {/* Floating Add Button for Admins (visible on tree/list views) */}
+        {isAdmin && (location.pathname === '/tree' || location.pathname === '/list') && (
+            <div className="fixed bottom-6 right-6 z-40">
                 <button
                     onClick={() => setIsAdding(true)}
                     className="p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full shadow-lg hover:shadow-xl hover:shadow-blue-600/30 transition-all duration-300 transform hover:scale-110 flex items-center justify-center group"
@@ -633,11 +575,140 @@ const App: React.FC = () => {
                         {t('btn.addMember')}
                     </span>
                 </button>
-             )}
-        </div>
+            </div>
+        )}
       </main>
+      </div>
+    );
+  };
 
-      {/* Member Detail Modal */}
+  const TreePage = () => {
+    const treeRef = useRef<FamilyTreeRef>(null);
+    return (
+      <>
+        <div className="h-[calc(100vh-8rem)] bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative">
+            <FamilyTree 
+              ref={treeRef}
+              members={members} 
+              onMemberClick={handleMemberClick}
+              searchTerm={searchTerm}
+              isDarkMode={isDarkMode}
+            />
+        </div>
+        {/* View Switcher & Export */}
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col gap-3 items-end pointer-events-none">
+             <div className="pointer-events-auto flex flex-col gap-3 items-end">
+                <button
+                    onClick={() => treeRef.current?.exportPng()}
+                    className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
+                    title={t('btn.exportPng')}
+                >
+                    <ImageDown size={24} />
+                    <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
+                        {t('btn.exportPng')}
+                    </span>
+                </button>
+                <Link to="/list">
+                    <button
+                        className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
+                        title={t('btn.switchToTable')}
+                    >
+                        <List size={24} />
+                        <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
+                            {t('nav.table')}
+                        </span>
+                    </button>
+                </Link>
+                {/* Spacer for Add Button if admin */}
+                {isAdmin && <div className="h-14 w-14"></div>}
+             </div>
+        </div>
+      </>
+    );
+  };
+
+  const TablePage = () => {
+    return (
+      <>
+        <MemberTable 
+          members={members} 
+          onMemberClick={handleMemberClick}
+          onEdit={(m) => { setSelectedMember(m); setIsEditing(true); }}
+          onDelete={handleDeleteMember}
+          isAdmin={isAdmin}
+          searchTerm={searchTerm}
+        />
+         {/* View Switcher */}
+         <div className="fixed bottom-6 right-6 z-40 flex flex-col gap-3 items-end pointer-events-none">
+             <div className="pointer-events-auto flex flex-col gap-3 items-end">
+                <Link to="/tree">
+                    <button
+                        className="p-4 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110 border border-slate-200 dark:border-slate-600 flex items-center justify-center group"
+                        title={t('btn.switchToTree')}
+                    >
+                        <Network size={24} />
+                        <span className="max-w-0 overflow-hidden group-hover:max-w-xs group-hover:ml-3 transition-all duration-300 ease-in-out whitespace-nowrap font-semibold text-sm">
+                            {t('nav.tree')}
+                        </span>
+                    </button>
+                </Link>
+                 {/* Spacer for Add Button if admin */}
+                 {isAdmin && <div className="h-14 w-14"></div>}
+             </div>
+        </div>
+      </>
+    );
+  };
+
+  // --- Main Render ---
+
+  if (isAuthChecking) {
+      return (
+          <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col items-center justify-center p-4 transition-colors">
+              <div className="animate-spin text-blue-600 dark:text-blue-400 mb-4">
+                  <Loader2 size={48} />
+              </div>
+              <p className="text-slate-500 dark:text-slate-400">Loading...</p>
+          </div>
+      );
+  }
+
+  return (
+    <>
+      <Routes>
+        <Route 
+            path="/login" 
+            element={!isAuthenticated ? (
+                <LoginPage 
+                  onLogin={handleLogin} 
+                  isLoading={isLoginLoading} 
+                  error={loginError}
+                  username={loginUsername}
+                  setUsername={setLoginUsername}
+                  password={loginPassword}
+                  setPassword={setLoginPassword}
+                  rememberMe={rememberMe}
+                  setRememberMe={setRememberMe}
+                />
+            ) : <Navigate to="/" replace />} 
+        />
+        
+        <Route element={isAuthenticated ? <Layout /> : <Navigate to="/login" replace />}>
+            <Route path="/" element={<Navigate to="/tree" replace />} />
+            <Route path="/tree" element={<TreePage />} />
+            <Route path="/list" element={<TablePage />} />
+            <Route path="/calendar" element={<CalendarView isAdmin={isAdmin} />} />
+            
+            {/* Admin Routes */}
+            <Route path="/stats" element={isAdmin ? <Dashboard stats={stats} members={members} isDarkMode={isDarkMode} isAdmin={isAdmin} /> : <Navigate to="/" />} />
+            <Route path="/users" element={isSuperAdmin && currentUser ? <UserManagement currentUser={currentUser.username} /> : <Navigate to="/" />} />
+            
+            {/* Catch all */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+
+      {/* Global Modals */}
       <Modal 
         isOpen={!!selectedMember && !isEditing}
         onClose={() => setSelectedMember(null)}
@@ -655,7 +726,6 @@ const App: React.FC = () => {
         )}
       </Modal>
 
-      {/* Add/Edit Modal */}
       <Modal 
         isOpen={isAdding || isEditing} 
         onClose={() => { setIsAdding(false); setIsEditing(false); }}
@@ -668,12 +738,11 @@ const App: React.FC = () => {
             onSubmit={handleSaveMember}
             onCancel={() => { setIsAdding(false); setIsEditing(false); }}
             onDelete={isEditing ? handleDeleteMember : undefined}
-            isSaving={false} // Add loading state logic if needed
+            isSaving={false}
             isDeleting={false}
           />
       </Modal>
       
-      {/* Account Modals */}
       {currentUser && (
         <>
             <AccountModal 
@@ -704,7 +773,7 @@ const App: React.FC = () => {
             <Toast key={toast.id} toast={toast} onClose={removeToast} />
           ))}
       </div>
-    </div>
+    </>
   );
 };
 
