@@ -3,7 +3,7 @@ import { User, Role } from '../../types';
 import * as familyService from '../../services/familyService';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
-import { Trash2, Shield, User as UserIcon, Key } from 'lucide-react';
+import { Trash2, Shield, User as UserIcon, Key, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import ChangePasswordModal from '../auth/ChangePasswordModal';
 
@@ -118,6 +118,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
               <thead className="bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-300 font-medium">
                   <tr>
                       <th className="px-4 py-3">{t('login.username')}</th>
+                      <th className="px-4 py-3">{t('account.email')}</th>
                       <th className="px-4 py-3">{t('admin.role')}</th>
                       <th className="px-4 py-3">{t('stats.auditTime')}</th>
                       <th className="px-4 py-3 text-right">{t('table.actions')}</th>
@@ -130,6 +131,24 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
                              {u.role === Role.ADMIN ? <Shield size={16} className="text-purple-500"/> : <UserIcon size={16} className="text-slate-400"/>}
                              {u.username} 
                              {u.username === currentUser && <span className="text-xs text-slate-400 ml-1">({t('admin.you')})</span>}
+                          </td>
+                          <td className="px-4 py-3">
+                            {u.email ? (
+                               <div className="flex items-center gap-1.5">
+                                  <span className="text-slate-600 dark:text-slate-400">{u.email}</span>
+                                  {u.emailVerified ? (
+                                    <div title={t('account.verified')} className="flex items-center">
+                                        <CheckCircle2 size={14} className="text-green-500" />
+                                    </div>
+                                  ) : (
+                                     <div title={t('account.unverified')} className="flex items-center">
+                                        <AlertCircle size={14} className="text-amber-500" />
+                                     </div>
+                                  )}
+                               </div>
+                            ) : (
+                               <span className="text-slate-400 text-xs italic">--</span>
+                            )}
                           </td>
                           <td className="px-4 py-3">{getRoleBadge(u.role)}</td>
                           <td className="px-4 py-3 text-slate-500 text-xs">{new Date(u.createdAt).toLocaleDateString()}</td>
@@ -156,7 +175,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ currentUser }) => {
                       </tr>
                   ))}
                   {users.length === 0 && !isLoading && (
-                      <tr><td colSpan={4} className="p-4 text-center text-slate-400">No users found</td></tr>
+                      <tr><td colSpan={5} className="p-4 text-center text-slate-400">No users found</td></tr>
                   )}
               </tbody>
           </table>

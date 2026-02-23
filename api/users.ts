@@ -28,11 +28,13 @@ export default async function handler(req: any, res: any) {
     }
 
     try {
-      const { rows } = await pool.query('SELECT id, username, role, created_at FROM auth_users ORDER BY created_at DESC');
+      const { rows } = await pool.query('SELECT id, username, role, email, email_verified, created_at FROM auth_users ORDER BY created_at DESC');
       const users = rows.map((r: any) => ({
           id: r.id,
           username: r.username,
           role: r.role,
+          email: r.email,
+          emailVerified: r.email_verified,
           createdAt: r.created_at
       }));
       return res.status(200).json(users);
